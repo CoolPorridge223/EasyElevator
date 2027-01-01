@@ -9,7 +9,7 @@
 
 复测时先试静止站立、横移、跳跃和高速往返，再试上下两层货箱、贴墙站立与中途位置校正。向井道放入石块或悬空盔甲架，确认轿厢停止且高度保持不变，清障后能继续到站。分别在纯净加载器环境和启用 Lithium 时执行。
 
-> 2.3.4，Minecraft **26.3**，Fabric Loader **0.19.5**，Fabric API **0.162.0+26.3**，Java **25**。
+> 2.3.4，Minecraft **26.4**，Fabric Loader **0.20.1**，Fabric API **0.169.4+26.4**，Java **25**。
 >
 > **本线用 Mojang 官方命名**：Minecraft 26.1 起官方发布的就是未混淆代码，Fabric 也停止维护 Yarn 映射，
 > 因此本文与源码里的类名都是官方的（`ResourceLocation` → `Identifier` 这类改名见

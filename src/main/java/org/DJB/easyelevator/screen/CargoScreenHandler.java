@@ -106,7 +106,7 @@ public class CargoScreenHandler extends AbstractContainerMenu {
         addDataSlots(properties);
         for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++) {
             final int index = column + row * 9;
-            addSlot(new Slot(cargo, index, 8 + column * 18, 54 + row * 18) {
+            addSlot(new Slot(cargo, index, 8 + column * 18, 54 + row * 18, Slot.Section.CONTAINER) {
                 /** 上限为 0 的格子连"放不进去"都不该被点亮，因此直接按 0 上限拒绝。 */
                 @Override public boolean mayPlace(ItemStack stack) {
                     return getMaxStackSize(stack) > 0;
@@ -122,9 +122,9 @@ public class CargoScreenHandler extends AbstractContainerMenu {
             });
         }
         for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++)
-            addSlot(new Slot(playerInventory, column + row * 9 + 9, 8 + column * 18, 128 + row * 18));
+            addSlot(new Slot(playerInventory, column + row * 9 + 9, 8 + column * 18, 128 + row * 18, Slot.Section.INVENTORY));
         for (int column = 0; column < 9; column++)
-            addSlot(new Slot(playerInventory, column, 8 + column * 18, 186));
+            addSlot(new Slot(playerInventory, column, 8 + column * 18, 186, Slot.Section.HOTBAR));
     }
 
     /** @return 服务端实例绑定的轿厢；客户端空壳返回 null（调用方必须容忍，见类注释） */

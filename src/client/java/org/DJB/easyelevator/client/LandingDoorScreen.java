@@ -99,31 +99,25 @@ public class LandingDoorScreen extends Screen {
      * 画文字也从 drawCenteredString 改名为 centeredText；坐标与颜色一字未改，外观保持原样。
      *
      * @param context 绘制上下文
-     * @param mouseX 鼠标 X（像素）
-     * @param mouseY 鼠标 Y（像素）
-     * @param delta 渲染插值系数
      * 副作用：仅绘制；不读世界、不发包。
      */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta) {
-        extractBackground(context,mouseX,mouseY,delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        extractBackground(context);
         context.fill(panelLeft,panelTop,panelLeft+panelWidth,panelTop+panelHeight,PANEL_COLOR);
         context.centeredText(font,title,width/2,panelTop-PADDING-10,0xFFFFFFFF);
         context.centeredText(font,
                 Component.translatable("screen.easyelevator.hall_station",station.getY()),
                 width/2,panelTop+panelHeight+PADDING-4,HINT_COLOR);
-        super.extractRenderState(context,mouseX,mouseY,delta);
+        super.extractRenderState(context);
     }
 
     /** 覆盖原版背景绘制（26.3：renderBackground -> extractBackground）：只用一次淡黑叠加代替模糊着色器，
      * 保持世界画面清晰（与选站面板一致）。
      * @param context 绘制上下文
-     * @param mouseX 鼠标 X（像素）
-     * @param mouseY 鼠标 Y（像素）
-     * @param delta 渲染插值系数
      */
     @Override
-    public void extractBackground(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         context.fill(0,0,width,height,0x18000000);
     }
 
@@ -165,12 +159,9 @@ public class LandingDoorScreen extends Screen {
          * 已被 final 的 extractWidgetRenderState 接管），参数含义不变。
          *
          * @param ctx 绘制上下文
-         * @param mouseX 鼠标 X（像素）
-         * @param mouseY 鼠标 Y（像素）
-         * @param delta 渲染插值系数
          */
         @Override
-        protected void extractContents(GuiGraphicsExtractor ctx,int mouseX,int mouseY,float delta) {
+        protected void extractContents(GuiGraphicsExtractor ctx) {
             boolean lit=isHovered()||isFocused(), queued=pending.getAsBoolean();
             int x=getX(), y=getY(), s=getWidth();
             // 三层嵌套色块 = 描边 + 底面 + 内凹面；配色与选站面板的楼层键同源。

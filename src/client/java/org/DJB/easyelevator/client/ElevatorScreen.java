@@ -315,16 +315,13 @@ public class ElevatorScreen extends Screen {
      * drawString / drawCenteredString 改名为 text / centeredText；坐标、颜色、绘制顺序一字未改。
      * 缩放用 pose() 也从 PoseStack 换成了 Matrix3x2fStack（pushMatrix/popMatrix，二维平移与缩放各少一个 z 参数）。
      *
-     * @param mouseX 鼠标 X（像素，屏幕坐标）
-     * @param mouseY 鼠标 Y（像素，屏幕坐标）
-     * @param delta 渲染插值系数（0..1）
      * 副作用：仅绘制；状态行每帧读取轿厢的 Y（格）与 Phase，因此会随服务端同步刷新。
      */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         var cabin=cabin();
         updateDoorButtons(cabin); // 可用性跟着轿厢状态走，因此放在 render 里每帧刷新
-        extractBackground(context,mouseX,mouseY,delta);
+        extractBackground(context);
         // 面板底：不透明深色（早先用半透明时，井道与轿厢内面板的红字会从底下透出来）+ 1 像素外框。
         context.fill(panelLeft,panelTop,panelLeft+panelWidth,panelTop+panelHeight,PANEL_COLOR);
         drawFrame(context,panelLeft,panelTop,panelWidth,panelHeight,BORDER_COLOR);
@@ -368,7 +365,7 @@ public class ElevatorScreen extends Screen {
         context.fill(panelLeft+1,wellBottom+1,panelLeft+panelWidth-1,panelTop+panelHeight-1,BAR_COLOR);
         if(stops.isEmpty()) context.centeredText(font,Component.translatable("screen.easyelevator.empty"),
                 panelLeft+panelWidth/2,gridTop+BUTTON/2,0xFFFFC27A);
-        super.extractRenderState(context,mouseX,mouseY,delta);
+        super.extractRenderState(context);
     }
 
     /**
@@ -393,7 +390,7 @@ public class ElevatorScreen extends Screen {
      * 这里只做 0x18000000 的淡黑叠加，既压暗背景又保持世界与文字清晰，也不会二次模糊已经画好的标题/状态文字。
      */
     @Override
-    public void extractBackground(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         // The vanilla background extraction applies the blur shader. A light tint keeps the world
         // and its text sharp, and cannot blur title/status text already drawn by another pass.
         context.fill(0,0,width,height,0x18000000);
@@ -448,12 +445,9 @@ public class ElevatorScreen extends Screen {
          * {@code centeredText}，同样是"x 为文字中心、带阴影"的语义，坐标与颜色一字未改。
          *
          * @param ctx 绘制上下文
-         * @param mouseX 鼠标 X（像素）
-         * @param mouseY 鼠标 Y（像素）
-         * @param delta 渲染插值系数
          */
         @Override
-        protected void extractContents(GuiGraphicsExtractor ctx,int mouseX,int mouseY,float delta) {
+        protected void extractContents(GuiGraphicsExtractor ctx) {
             boolean lit=active&&(isHovered()||isFocused());
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             ctx.fill(x,y,x+w,y+h, !active?0xFF2A3441:lit?0xFFE8F1F8:0xFF5A6A7B);
@@ -508,12 +502,9 @@ public class ElevatorScreen extends Screen {
          * 画字由 {@code drawCenteredString} 改名为 {@code centeredText}，坐标与颜色一字未改。
          *
          * @param ctx 绘制上下文
-         * @param mouseX 鼠标 X（像素）
-         * @param mouseY 鼠标 Y（像素）
-         * @param delta 渲染插值系数
          */
         @Override
-        protected void extractContents(GuiGraphicsExtractor ctx,int mouseX,int mouseY,float delta) {
+        protected void extractContents(GuiGraphicsExtractor ctx) {
             boolean lit=isHovered()||isFocused(), queued=isPlanned(), current=isCurrentFloor();
             int x=getX(), y=getY(), s=getWidth();
             // 三层嵌套色块 = 描边 + 底面 + 内凹面，形成按键的立体感；配色与面板深色底协调。

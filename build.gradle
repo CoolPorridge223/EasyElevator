@@ -2,7 +2,7 @@ plugins {
     // 26.1 起 Minecraft 不再混淆：非混淆版本要用 net.fabricmc.fabric-loom 这个插件 ID
     // （混淆版本即 1.21.11 及更早用的是 net.fabricmc.fabric-loom-remap / 遗留的 fabric-loom）。
     // 非 remap 的 Loom 没有 remapJar / remapSourcesJar 任务，见下面的 packageRelease。
-    id 'net.fabricmc.fabric-loom' version '1.17.21'
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
     id 'maven-publish'
 }
 
@@ -99,10 +99,10 @@ tasks.withType(AbstractArchiveTask).configureEach {
 }
 
 tasks.named('wrapper') {
-    gradleVersion = '9.6.0'
+    gradleVersion = '9.9.4'
     distributionType = Wrapper.DistributionType.BIN
     networkTimeout = 120000
-    distributionSha256Sum = 'bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01'
+    distributionSha256Sum = 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b'
 }
 
 // Allowlisted portable project: no local paths, caches, credentials, test worlds or downloaded tools.

@@ -344,7 +344,7 @@ public final class LandingDoorBlock extends HorizontalDirectionalBlock implement
      */
     public static float leafProgress(Level world,BlockPos origin) {
         AbstractCabinEntity car=dockedCabin(world,origin,ElevatorParameters.SYNC_POSITION_EPSILON);
-        return car==null?0f:Mth.clamp(car.doorProgress(1),0f,1f);
+        return car==null?0f:Math.clamp(car.doorProgress(1),0f,1f);
     }
 
     /**

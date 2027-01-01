@@ -102,7 +102,7 @@ public final class LandingDoorBlockEntity extends BlockEntity {
      * @return 插值后的进度 0..1 */
     public float openProgress(float tickDelta) {
         sample();
-        return Mth.lerp(Mth.clamp(tickDelta,0,1),previousProgress,progress);
+        return Mth.lerp(Math.clamp(tickDelta,0,1),previousProgress,progress);
     }
 
     /**

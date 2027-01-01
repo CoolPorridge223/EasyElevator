@@ -59,11 +59,8 @@ public class CargoScreen extends AbstractContainerScreen<CargoScreenHandler> {
      * 统一成新版的 (ctx, mouseX, mouseY, delta)。绘制内容与坐标一字未改。
      *
      * @param context 绘制上下文（坐标原点在屏幕左上角，槽位坐标要加上 {@code x}/{@code y}）
-     * @param mouseX 鼠标 X（未使用）
-     * @param mouseY 鼠标 Y（未使用）
-     * @param delta 帧插值系数（未使用；本面板没有动画）
      */
-    private void drawPanelBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    private void drawPanelBackground(GuiGraphicsExtractor context) {
         context.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_COLOR);
         context.outline(leftPos, topPos, imageWidth, imageHeight, BORDER_COLOR);
         context.fill(leftPos + 1, topPos + 1, leftPos + 175, topPos + 46, BAR_COLOR);
@@ -83,10 +80,8 @@ public class CargoScreen extends AbstractContainerScreen<CargoScreenHandler> {
      * 件数与限载都现问 {@link CargoScreenHandler}，因此与后壁铭牌、超载判定永远一致。
      *
      * @param context 绘制上下文（此处坐标相对面板左上角）
-     * @param mouseX 鼠标 X（未使用）
-     * @param mouseY 鼠标 Y（未使用）
      */
-    @Override protected void extractLabels(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+    @Override protected void extractLabels(GuiGraphicsExtractor context) {
         context.text(font, title, 8, 6, 0xFFEAF2FA, false);
         context.text(font, Component.translatable("screen.easyelevator.cargo_count", menu.cargoItems()),
                 8, 19, COUNT_COLOR, false);
@@ -111,12 +106,10 @@ public class CargoScreen extends AbstractContainerScreen<CargoScreenHandler> {
      * 26.3 里再调一次只会把同一个提示用 replaceExisting 重登记一遍）。调用顺序与外观不变。
      *
      * @param context 绘制上下文
-     * @param mouseX 鼠标 X（屏幕坐标，用于悬停判定）
-     * @param mouseY 鼠标 Y（屏幕坐标）
-     * @param delta 帧插值系数
      */
-    @Override public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
         if (mouseX >= leftPos + 8 && mouseX < leftPos + 168 && mouseY >= topPos + 19 && mouseY < topPos + 46)
             context.setTooltipForNextFrame(font, font.split(
                     Component.translatable("screen.easyelevator.cargo_rule"), 220), mouseX, mouseY);
@@ -134,12 +127,9 @@ public class CargoScreen extends AbstractContainerScreen<CargoScreenHandler> {
      * extractBackground），所以这里是唯一绘制面板底的地方，语义与旧版一致。
      *
      * @param context 绘制上下文
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @param delta 帧插值系数
      */
-    @Override public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    @Override public void extractBackground(GuiGraphicsExtractor context) {
         context.fill(0, 0, width, height, 0x18000000);
-        drawPanelBackground(context, mouseX, mouseY, delta);
+        drawPanelBackground(context);
     }
 }

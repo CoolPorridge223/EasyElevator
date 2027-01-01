@@ -235,7 +235,6 @@ public class DoorSoundScreen extends Screen {
      * @param x 左边缘（绝对像素）
      * @param y 上边缘（绝对像素）
      * @param glyph 显示的字符（{@code <} / {@code >}）
-     * @param delta +1 / -1
      * @return 按钮控件
      */
     private Button arrow(int x,int y,Component glyph,int delta) {
@@ -392,15 +391,12 @@ public class DoorSoundScreen extends Screen {
      * （26.3 是 extractRenderStateWithTooltipAndSubtitles），本类覆盖它只是为了把模糊换成淡色叠加。
      *
      * @param context 绘制上下文
-     * @param mouseX 鼠标 X（像素）
-     * @param mouseY 鼠标 Y（像素）
-     * @param delta 渲染插值系数
      * 副作用：仅绘制；每帧递减试听闪烁计数。
      */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         if (previewFlash>0) previewFlash--; // 闪烁按帧递减，够用且不必额外挂刻事件
-        extractBackground(context,mouseX,mouseY,delta);
+        extractBackground(context);
         context.fill(panelLeft,panelTop,panelLeft+CONTENT_W,panelTop+BLOCK_H,PANEL_COLOR);
         // 标题与副标题都画在面板内部，各自占一段高度（见 TITLE_H / HEADER_H 的说明）
         context.centeredText(font,title,width/2,panelTop+PAD-2,TITLE_COLOR);
@@ -414,7 +410,7 @@ public class DoorSoundScreen extends Screen {
         context.centeredText(font,
                 Component.translatable("screen.easyelevator.door_sound_drop"),
                 panelLeft+CONTENT_W/2,lineY+GAP_SMALL,HINT_COLOR);
-        super.extractRenderState(context,mouseX,mouseY,delta);
+        super.extractRenderState(context);
     }
 
     /**
@@ -451,12 +447,9 @@ public class DoorSoundScreen extends Screen {
     /** 覆盖原版背景绘制（26.3：renderBackground -> extractBackground）：只用一次淡黑叠加代替模糊着色器，
      * 保持世界画面清晰（与另两个面板一致）。
      * @param context 绘制上下文
-     * @param mouseX 鼠标 X（像素）
-     * @param mouseY 鼠标 Y（像素）
-     * @param delta 渲染插值系数
      */
     @Override
-    public void extractBackground(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         context.fill(0,0,width,height,0x18000000);
     }
 
@@ -520,12 +513,9 @@ public class DoorSoundScreen extends Screen {
          * {@code extractWidgetRenderState} 接管（它先调本方法、再处理鼠标指针），参数含义不变。
          *
          * @param ctx 绘制上下文
-         * @param mouseX 鼠标 X（像素）
-         * @param mouseY 鼠标 Y（像素）
-         * @param delta 渲染插值系数
          */
         @Override
-        protected void extractContents(GuiGraphicsExtractor ctx,int mouseX,int mouseY,float delta) {
+        protected void extractContents(GuiGraphicsExtractor ctx) {
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             Component label=dynamic==null?getMessage():dynamic.get();
             if (readOnly) {
