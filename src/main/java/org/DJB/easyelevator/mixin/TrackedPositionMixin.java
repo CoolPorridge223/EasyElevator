@@ -1,24 +1,22 @@
 package org.DJB.easyelevator.mixin;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.PositionPath;
+import java.util.Optional;
+import net.minecraft.world.phys.Vec3;
 import org.DJB.easyelevator.entity.AbstractCabinEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * 26.3 的普通实体使用 NO_OP 插值器，收到追踪包后会直接 setPos，根本不经过
- * lerpPositionAndRotationStep。收到首个双精度样本后，只允许 CabinMotion 同步推进地板与人。
- */
+/** 仅在首帧之后阻止原版的量化位置覆盖双精度地板高度，保留无坐标的旋转更新。 */
 @Mixin(Entity.class)
 public abstract class TrackedPositionMixin {
-    @Inject(method = "moveOrInterpolateTo(Lnet/minecraft/world/entity/PositionPath;FFZ)V",
+    @Inject(method = "moveOrInterpolateTo(Ljava/util/Optional;Ljava/util/Optional;Ljava/util/Optional;)V",
             at = @At("HEAD"), cancellable = true)
-    private void easyelevator$keepMotionFrame(PositionPath path, float yaw, float pitch, boolean rotate,
+    private void easyelevator$keepMotionFrame(Optional<Vec3> path, Optional<Float> yaw, Optional<Float> pitch,
                                              CallbackInfo ci) {
-        if (path != null && (Object) this instanceof AbstractCabinEntity cabin
+        if (path.isPresent() && (Object) this instanceof AbstractCabinEntity cabin
                 && cabin.level().isClientSide() && cabin.clientMotionControlled()) ci.cancel();
     }
 }

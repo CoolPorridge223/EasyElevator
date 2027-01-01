@@ -1,12 +1,12 @@
 # EasyElevator
 
-Minecraft **26.3**，Fabric Loader **0.19.5**，Fabric API **0.162.0+26.3**，Java **25**。
+Minecraft **26.2**，Fabric Loader **0.20.1**，Fabric API **0.161.2+26.2**，Java **25**。
 
 ## 安装与升级
 
-从 [2.3.4 发布页](https://github.com/CoolPorridge223/EasyElevator/releases/tag/EasyElevator_v2.3.4) 下载 **easyelevator-2.3.4+26.3.jar**，与对应版本的 Fabric API 一起放入 `mods`。先移除旧版 EasyElevator，客户端和服务端使用相同文件。已有电梯可以继续使用，升级游戏版本前请备份世界。
+从 [2.3.4 发布页](https://github.com/CoolPorridge223/EasyElevator/releases/tag/EasyElevator_v2.3.4) 下载 **easyelevator-2.3.4+26.2.jar**，与对应版本的 Fabric API 一起放入 `mods`。先移除旧版 EasyElevator，客户端和服务端使用相同文件。已有电梯可以继续使用，升级游戏版本前请备份世界。
 
-本分支为 `mc/26.3/fabric`。其他游戏版本请在发布页按完整版本号选择。使用 Forge 1.20.1 的玩家请下载 [Forge 版](https://github.com/CoolPorridge223/EasyElevator_Forge/releases/tag/v2.3.4-forge-1.20.1)。
+本分支为 `mc/26.2/fabric`。其他游戏版本请在发布页按完整版本号选择。使用 Forge 1.20.1 的玩家请下载 [Forge 版](https://github.com/CoolPorridge223/EasyElevator_Forge/releases/tag/v2.3.4-forge-1.20.1)。
 
 ## 2.3.4 更新
 
@@ -48,4 +48,4 @@ Minecraft **26.3**，Fabric Loader **0.19.5**，Fabric API **0.162.0+26.3**，Ja
 
 ## 构建
 
-使用 JDK 25，在项目目录运行 `.\gradlew.bat build`，安装包位于 `build/libs/easyelevator-2.3.4+26.3.jar`。开发客户端使用 `.\gradlew.bat runClient`。不要安装文件名带 `-sources` 的源码包。
+使用 JDK 25，在项目目录运行 `.\gradlew.bat build`，安装包位于 `build/libs/easyelevator-2.3.4+26.2.jar`。开发客户端使用 `.\gradlew.bat runClient`。不要安装文件名带 `-sources` 的源码包。

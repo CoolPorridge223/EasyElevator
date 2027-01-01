@@ -23,6 +23,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class ElevatorRailBlock extends HorizontalDirectionalBlock {
 
+    private static final com.mojang.serialization.MapCodec<ElevatorRailBlock> CODEC = simpleCodec(ElevatorRailBlock::new);
+
+    @Override
+    protected com.mojang.serialization.MapCodec<ElevatorRailBlock> codec() { return CODEC; }
+
     /**
      * @param settings 方块设置（硬度、是否不透明等），由注册处给出
      */
