@@ -99,7 +99,7 @@ public record DoorArrivalSound(boolean enabled, int choice) {
      * @return 读回的设置（序号已由构造器夹进合法区间）
      */
     public static DoorArrivalSound readNbt(NbtCompound nbt) {
-        boolean enabled = nbt.contains(KEY_ENABLED) ? nbt.getBoolean(KEY_ENABLED) : DEFAULT.enabled();
-        return new DoorArrivalSound(enabled, nbt.getInt(KEY_CHOICE));
+        boolean enabled = nbt.contains(KEY_ENABLED) ? nbt.getBoolean(KEY_ENABLED, false) : DEFAULT.enabled();
+        return new DoorArrivalSound(enabled, nbt.getInt(KEY_CHOICE, 0));
     }
 }

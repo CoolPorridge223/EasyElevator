@@ -193,25 +193,8 @@ public abstract class AbstractCabinEntity extends Entity {
     /** Once custom double-precision frames arrive, vanilla tracking must not move the floor separately. */
     public void useClientMotion() { clientMotionControlled = true; }
 
-    /**
-     * 接管原版位置包对本厢的定位：收到过自定义绝对高度样本之后再让原版追踪包单独搬动轿厢，
-     * 两套坐标就会互相打架（地板与乘客各走各的、来回抖动）。
-     *
-     * <p>只在客户端、且已经收到过样本时拦截；服务端与"还没收到过样本"的客户端仍走父类实现，
-     * 因此实体刚载入的那几刻不会失去定位。
-     *
-     * @param x 原版追踪包给出的 X（单位：格）
-     * @param y 原版追踪包给出的 Y（单位：格）
-     * @param z 原版追踪包给出的 Z（单位：格）
-     * @param yaw 原版追踪包给出的偏航角（单位：度）
-     * @param pitch 原版追踪包给出的俯仰角（单位：度）
-     * @param steps 原版要求的插值步数（单位：刻）
-     */
-    @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int steps) {
-        if (!getWorld().isClient || !clientMotionControlled)
-            super.updateTrackedPositionAndAngles(x, y, z, yaw, pitch, steps);
-    }
+    /** 首个双精度样本到达之后才拦截原版追踪坐标。 */
+    public boolean clientMotionControlled() { return clientMotionControlled; }
 
     /** 读档后等待名册乘客归位的剩余刻数（刻）；0 = 本刻无需等待（名册已齐或等待窗口已用尽）。 */
     private int passengerWaitTicks;
@@ -314,7 +297,7 @@ public abstract class AbstractCabinEntity extends Entity {
      */
     @Override
     protected void initDataTracker(DataTracker.Builder b) {
-        b.add(PHASE, 0); b.add(DOOR, 1f); b.add(FACING, Direction.NORTH.getId()); b.add(TARGET_Y, Integer.MIN_VALUE);
+        b.add(PHASE, 0); b.add(DOOR, 1f); b.add(FACING, Direction.NORTH.getIndex()); b.add(TARGET_Y, Integer.MIN_VALUE);
         b.add(FLOOR, 0); // 楼层号在第 0 刻由 updateFloorNumber 算出，默认 0 表示"还不知道"
     }
 
@@ -328,7 +311,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * 由 {@link ElevatorLine} 与 {@link #requestStop(BlockPos)} 在使用时校验。
      */
     public void initialize(BlockPos rail, Direction facing) {
-        railX = rail.getX(); railZ = rail.getZ(); dataTracker.set(FACING, facing.getId());
+        railX = rail.getX(); railZ = rail.getZ(); dataTracker.set(FACING, facing.getIndex());
         // 轿厢中心 = 轨道中心 + 朝向前方 2 格；底部 Y 与轨道同高，也就是与站点 Y 对齐
         setPosition(railX + .5 + facing.getOffsetX()*2, rail.getY(), railZ + .5 + facing.getOffsetZ()*2);
         floorDirectionY = getY(); // 楼层显示的方向基准：刚落成时视为静止，第一次刷新按"上行规则"取所在层
@@ -342,7 +325,7 @@ public abstract class AbstractCabinEntity extends Entity {
     public int railZ() { return railZ; }
 
     /** @return 轨道（= 轿厢门）朝向；读同步字段，因此客户端也能得到与服务端一致的朝向 */
-    public Direction facing() { return Direction.byId(dataTracker.get(FACING)); }
+    public Direction facing() { return Direction.byIndex(dataTracker.get(FACING)); }
     /** @return 当前状态机 Phase；读同步字段，客户端只能用这个值做表现，不能据此驱动运动 */
     public ElevatorController.Phase phase() { return ElevatorController.Phase.values()[dataTracker.get(PHASE)]; }
 
@@ -1254,7 +1237,7 @@ public abstract class AbstractCabinEntity extends Entity {
      */
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putInt("RailX",railX); nbt.putInt("RailZ",railZ); nbt.putInt("Facing",facing().getId());
+        nbt.putInt("RailX",railX); nbt.putInt("RailZ",railZ); nbt.putInt("Facing",facing().getIndex());
         nbt.putString("Phase",controller.phase().name()); nbt.putFloat("Door",controller.door());
         if (controller.target()!=null) nbt.putLong("Target",controller.target().id()); // 无目标时不写字段，读档以 contains 判定
         nbt.putString("TargetHallDirection", controller.targetHallDirection().name());
@@ -1301,46 +1284,46 @@ public abstract class AbstractCabinEntity extends Entity {
      */
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        railX=nbt.getInt("RailX"); railZ=nbt.getInt("RailZ");
-        Direction direction = Direction.byId(nbt.getInt("Facing"));
-        dataTracker.set(FACING, (direction.getAxis().isHorizontal()?direction:Direction.NORTH).getId()); // 非法或竖直朝向降级为 NORTH：避免后续局部坐标旋转得到零向量/非法几何
+        railX=nbt.getInt("RailX", 0); railZ=nbt.getInt("RailZ", 0);
+        Direction direction = Direction.byIndex(nbt.getInt("Facing", 0));
+        dataTracker.set(FACING, (direction.getAxis().isHorizontal()?direction:Direction.NORTH).getIndex()); // 非法或竖直朝向降级为 NORTH：避免后续局部坐标旋转得到零向量/非法几何
         ElevatorController.Phase phase;
-        try { phase=ElevatorController.Phase.valueOf(nbt.getString("Phase")); } catch (IllegalArgumentException e) { phase=ElevatorController.Phase.BLOCKED; } // 枚举名不存在（旧存档或损坏）时按 BLOCKED 处理，暂停而不是让异常中断实体加载
-        var queue = new ArrayList<ElevatorController.Stop>(); var list=nbt.getList("Queue",10); // 10 = NbtElement.COMPOUND_TYPE，标识列表元素类型
-        for (int i=0; i<Math.min(list.size(), ElevatorController.MAX_REQUESTS); i++) queue.add(stop(list.getCompound(i).getLong("Button"))); // 上限 MAX_REQUESTS：旧存档可能超限，多余条目直接丢弃
+        try { phase=ElevatorController.Phase.valueOf(nbt.getString("Phase", "")); } catch (IllegalArgumentException e) { phase=ElevatorController.Phase.BLOCKED; } // 枚举名不存在（旧存档或损坏）时按 BLOCKED 处理，暂停而不是让异常中断实体加载
+        var queue = new ArrayList<ElevatorController.Stop>(); var list=nbt.getListOrEmpty("Queue"); // 10 = NbtElement.COMPOUND_TYPE，标识列表元素类型
+        for (int i=0; i<Math.min(list.size(), ElevatorController.MAX_REQUESTS); i++) queue.add(stop(list.getCompoundOrEmpty(i).getLong("Button", 0L))); // 上限 MAX_REQUESTS：旧存档可能超限，多余条目直接丢弃
         // 厅外呼叫与服务方向：旧存档没有 HallCalls/Travel 字段，getList 返回空表、valueOf 抛异常后按 NONE 处理，
         // 因此行为与旧版完全一致（没有厅外呼叫、方向由下一次请求决定）。
-        var calls = new ArrayList<ElevatorController.HallCall>(); var callList=nbt.getList("HallCalls",10); // 10 = NbtElement.COMPOUND_TYPE
+        var calls = new ArrayList<ElevatorController.HallCall>(); var callList=nbt.getListOrEmpty("HallCalls"); // 10 = NbtElement.COMPOUND_TYPE
         for (int i=0; i<Math.min(callList.size(), ElevatorController.MAX_REQUESTS); i++) {
-            NbtCompound call=callList.getCompound(i); long packed=call.getLong("Button");
-            calls.add(new ElevatorController.HallCall(packed, BlockPos.fromLong(packed).getY(), call.getBoolean("Up")));
+            NbtCompound call=callList.getCompoundOrEmpty(i); long packed=call.getLong("Button", 0L);
+            calls.add(new ElevatorController.HallCall(packed, BlockPos.fromLong(packed).getY(), call.getBoolean("Up", false)));
         }
         ElevatorController.Travel travel;
-        try { travel=ElevatorController.Travel.valueOf(nbt.getString("Travel")); } catch (IllegalArgumentException e) { travel=ElevatorController.Travel.NONE; }
+        try { travel=ElevatorController.Travel.valueOf(nbt.getString("Travel", "")); } catch (IllegalArgumentException e) { travel=ElevatorController.Travel.NONE; }
         ElevatorController.StopService service = null;
-        if (nbt.contains("StopService", 10)) {
-            NbtCompound savedService = nbt.getCompound("StopService");
-            if (savedService.contains("Station", 4)) {
+        if (nbt.getCompound("StopService").isPresent()) {
+            NbtCompound savedService = nbt.getCompoundOrEmpty("StopService");
+            if (savedService.getLong("Station").isPresent()) {
                 ElevatorController.Travel served;
-                try { served = ElevatorController.Travel.valueOf(savedService.getString("Served")); }
+                try { served = ElevatorController.Travel.valueOf(savedService.getString("Served", "")); }
                 catch (IllegalArgumentException e) { served = ElevatorController.Travel.NONE; }
-                service = new ElevatorController.StopService(stop(savedService.getLong("Station")), served);
+                service = new ElevatorController.StopService(stop(savedService.getLong("Station", 0L)), served);
             }
         }
         ElevatorController.Travel targetHallDirection;
-        try { targetHallDirection = ElevatorController.Travel.valueOf(nbt.getString("TargetHallDirection")); }
+        try { targetHallDirection = ElevatorController.Travel.valueOf(nbt.getString("TargetHallDirection", "")); }
         catch (IllegalArgumentException e) { targetHallDirection = ElevatorController.Travel.NONE; } // 旧存档不能猜目标来源，保留停靠
-        controller.restore(phase,nbt.getFloat("Door"),nbt.contains("Target")?stop(nbt.getLong("Target")):null,
+        controller.restore(phase,nbt.getFloat("Door", 0f),nbt.contains("Target")?stop(nbt.getLong("Target", 0L)):null,
                 queue,calls,travel,service,targetHallDirection);
         dataTracker.set(PHASE,controller.phase().ordinal()); dataTracker.set(DOOR,controller.door()); previousDoor=controller.door(); // 连 previousDoor 一起对齐，首帧门动画不插值
         dataTracker.set(TARGET_Y,controller.target()==null?Integer.MIN_VALUE:controller.target().y());
         recoveringPassengers.clear();
         passengers.clear(); // 名册整份来自存档；旧存档没有 Riders 字段时 getList 返回空表，因此行为与旧版一致（不等待）
-        var riders=nbt.getList("Riders",10); // 10 = NbtElement.COMPOUND_TYPE
+        var riders=nbt.getListOrEmpty("Riders"); // 10 = NbtElement.COMPOUND_TYPE
         for (int i=0; i<riders.size(); i++) {
-            NbtCompound rider=riders.getCompound(i);
-            passengers.put(new UUID(rider.getLong("Most"),rider.getLong("Least")),
-                    new Vec3d(rider.getDouble("X"),rider.getDouble("Y"),rider.getDouble("Z")));
+            NbtCompound rider=riders.getCompoundOrEmpty(i);
+            passengers.put(new UUID(rider.getLong("Most", 0L),rider.getLong("Least", 0L)),
+                    new Vec3d(rider.getDouble("X", 0d),rider.getDouble("Y", 0d),rider.getDouble("Z", 0d)));
         }
         recoveringPassengers.addAll(passengers.keySet());
         // 有乘客才开等待窗口：等待期间轿厢保持静止，乘客一出现就被放回厢内（见 tickPassengers）。

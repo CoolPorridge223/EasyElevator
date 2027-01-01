@@ -260,7 +260,7 @@ public final class LandingDoorBlockEntity extends BlockEntity {
      */
     @Override protected void readNbt(NbtCompound nbt,RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt,registries);
-        baseFloor=nbt.getBoolean("BaseFloor");
+        baseFloor=nbt.getBoolean("BaseFloor", false);
         arrivalSound=DoorArrivalSound.readNbt(nbt); // 开关字段缺失 = 出厂默认（发声）：旧存档的门升级后照旧会响；只有玩家真的关掉才写 false
     }
 }

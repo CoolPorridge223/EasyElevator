@@ -381,7 +381,7 @@ public class PowerfulCabinEntity extends AbstractCabinEntity {
     @Override protected void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
         cargo.clear();
-        Inventories.readNbt(nbt.getCompound("Cargo"), cargo.getHeldStacks(), getRegistryManager());
+        Inventories.readNbt(nbt.getCompoundOrEmpty("Cargo"), cargo.getHeldStacks(), getRegistryManager());
         syncCargo();
     }
 
