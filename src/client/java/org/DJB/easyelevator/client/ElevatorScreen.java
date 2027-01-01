@@ -435,7 +435,7 @@ public class ElevatorScreen extends Screen {
          * @param delta 渲染插值系数
          */
         @Override
-        protected void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        public void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
             boolean lit=active&&(isHovered()||isFocused());
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             ctx.fill(x,y,x+w,y+h, !active?0xFF2A3441:lit?0xFFE8F1F8:0xFF5A6A7B);
@@ -492,7 +492,7 @@ public class ElevatorScreen extends Screen {
          * @param delta 渲染插值系数
          */
         @Override
-        protected void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        public void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
             boolean lit=isHovered()||isFocused(), queued=isPlanned(), current=isCurrentFloor();
             int x=getX(), y=getY(), s=getWidth();
             // 三层嵌套色块 = 描边 + 底面 + 内凹面，形成按键的立体感；配色与面板深色底协调。

@@ -491,7 +491,7 @@ public class DoorSoundScreen extends Screen {
          * @param delta 渲染插值系数
          */
         @Override
-        protected void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        public void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             Text label=dynamic==null?getMessage():dynamic.get();
             if (readOnly) {
