@@ -5,7 +5,6 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
@@ -143,10 +142,10 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
      * 不透明件（外壳、内饰、滑门、导靴、货箱）共用的实体 cutout 层。
      *
      * <p>1.21.9 起 {@code RenderLayer.getEntityCutout(...)} 这一族工厂搬到了 {@link RenderLayers}
-     * （{@code RenderLayers.entityCutout(...)}）；层对象本身仍可按贴图缓存成静态常量，
+     * （{@code RenderLayer.getEntityCutout(...)}）；层对象本身仍可按贴图缓存成静态常量，
      * 避免每帧都走一次工厂里的查表。
      */
-    private static final RenderLayer LAYER_OPAQUE=RenderLayers.entityCutout(TEXTURE);
+    private static final RenderLayer LAYER_OPAQUE=RenderLayer.getEntityCutout(TEXTURE);
     /**
      * 材质图集的分格。<b>枚举顺序 = 图集格号</b>：四行依次是"舱壁系 / 顶棚系 / 面板系 / 饰面系"，
      * 与 {@code textures/entity/cabin.png} 的 4x4 格位顺序一一对应——改那张图集就必须同步改这里的顺序，

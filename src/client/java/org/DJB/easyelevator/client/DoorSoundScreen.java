@@ -499,16 +499,13 @@ public class DoorSoundScreen extends Screen {
         /**
          * 画控件本体（不调用父类，避免再叠一层原版长条贴图）。
          *
-         * <p>1.21.11 起 {@code PressableWidget#renderWidget} 是 final（它只做"画按钮 + 设光标"），
-         * 自绘外观改由抽象方法 {@code drawIcon} 承担，父类每帧都会调用它，因此观感与旧版完全一致。
-         *
          * @param ctx 绘制上下文
          * @param mouseX 鼠标 X（像素）
          * @param mouseY 鼠标 Y（像素）
          * @param delta 渲染插值系数
          */
         @Override
-        protected void drawIcon(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        protected void renderWidget(DrawContext ctx,int mouseX,int mouseY,float delta) {
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             net.minecraft.text.Text label=dynamic==null?getMessage():dynamic.get();
             if (readOnly) {
