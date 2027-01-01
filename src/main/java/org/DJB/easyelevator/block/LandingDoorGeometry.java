@@ -70,7 +70,7 @@ public final class LandingDoorGeometry {
      * @return 内缘的整扇门横坐标（1/16 格）
      */
     public static double leafEdge(float progress,boolean right) {
-        double open=Mth.clamp(progress,0,1);
+        double open=Math.clamp(progress,0,1);
         return right?DOOR_WIDTH-FRAME-LEAF_TRAVEL*(1-open):FRAME+LEAF_TRAVEL*(1-open);
     }
 
@@ -131,7 +131,7 @@ public final class LandingDoorGeometry {
      * @return 该格子的体素形状；门洞位置为空形状
      */
     public static VoxelShape shape(Direction facing,int column,int level,float progress) {
-        int step=Mth.clamp(Math.round(Mth.clamp(progress,0,1)*SHAPE_STEPS),0,SHAPE_STEPS);
+        int step=Math.clamp(Math.round(Math.clamp(progress,0,1)*SHAPE_STEPS),0,SHAPE_STEPS);
         int index=((facing.ordinal()*3+column)*3+level)*(SHAPE_STEPS+1)+step;
         VoxelShape cached=SHAPE_CACHE[index];
         if(cached!=null) return cached;

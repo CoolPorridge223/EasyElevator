@@ -5,8 +5,14 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
-import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import org.DJB.easyelevator.screen.CargoScreenHandler;
+import org.DJB.easyelevator.block.LandingDoorBlockEntity;
+
 import org.DJB.easyelevator.Easyelevator;
 import org.DJB.easyelevator.entity.AbstractCabinEntity;
 import org.DJB.easyelevator.logic.DoorSoundPersistence;
@@ -51,7 +57,8 @@ public class EasyelevatorClient implements ClientModInitializer {
     public void onInitializeClient() {
         // 货舱菜单的界面绑定：菜单类型（服务端）在 Easyelevator.CARGO_SCREEN 注册，
         // "用哪个 Screen 画它"只能在客户端注册（专用服务器不加载任何 Screen 类）。
-        MenuScreens.register(Easyelevator.CARGO_SCREEN, CargoScreen::new);
+        Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(Easyelevator.CARGO_SCREEN),
+                (MenuScreens.ScreenConstructor<CargoScreenHandler, CargoScreen>) CargoScreen::new);
         // 启动时把"这个进程能不能弹 AWT 窗口"记一行：headless 时门设置面板的"选择文件"会改走系统原生对话框，
         // 出问题时这一行能直接说明走的是哪条路（免去再猜一轮）。
         LOGGER.info("File dialog backend: {}", FilePicker.isHeadless() ? "native (AWT is headless)" : "AWT");
@@ -67,12 +74,19 @@ public class EasyelevatorClient implements ClientModInitializer {
         // 靠 fabric-transitive-access-wideners-v1 的 transitive-accessible 放开，因此可以直接调用。
         // 两者写的是同一份可变注册表（EntityRenderers.PROVIDERS），且都必须在渲染调度器创建前调用：
         // 本方法在客户端模组初始化阶段执行，远早于首次进世界/资源重载时的 createEntityRenderers。
-        EntityRenderers.register(Easyelevator.CABIN,CabinRenderer::new);
-        EntityRenderers.register(Easyelevator.HIGH_SPEED_CABIN,CabinRenderer::new);
-        EntityRenderers.register(Easyelevator.OBSERVATION_CABIN,CabinRenderer::new);
-        EntityRenderers.register(Easyelevator.POWERFUL_CABIN,CabinRenderer::new);
-        // 楼层门门扇是连续滑动的几何，方块模型做不到逐帧插值，因此交给方块实体渲染器绘制（门框仍由方块模型画）。
-        BlockEntityRenderers.register(Easyelevator.LANDING_DOOR_BE,LandingDoorRenderer::new);
+        // 26.4 起渲染器是客户端注册表条目，键与对应的服务端类型保持一致。
+        // 每种类型必须使用不同的工厂实例。循环中重复求值的无捕获方法引用会被 JVM 复用。
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(Easyelevator.CABIN),
+                (EntityRendererProvider<AbstractCabinEntity>) CabinRenderer::new);
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(Easyelevator.HIGH_SPEED_CABIN),
+                (EntityRendererProvider<AbstractCabinEntity>) CabinRenderer::new);
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(Easyelevator.OBSERVATION_CABIN),
+                (EntityRendererProvider<AbstractCabinEntity>) CabinRenderer::new);
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(Easyelevator.POWERFUL_CABIN),
+                (EntityRendererProvider<AbstractCabinEntity>) CabinRenderer::new);
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+                BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(Easyelevator.LANDING_DOOR_BE),
+                (BlockEntityRendererProvider<LandingDoorBlockEntity, LandingDoorRenderState>) LandingDoorRenderer::new);
         // 网络回调不在主线程：所有客户端状态修改都必须回到客户端线程（context.client().execute）执行，避免数据竞争。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.MotionFrame.ID,(payload,context)->
                 context.client().execute(()->CabinMotion.receive(payload)));

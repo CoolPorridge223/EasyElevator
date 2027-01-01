@@ -662,9 +662,9 @@ public abstract class AbstractCabinEntity extends Entity {
     private void putPassengerBack(Player p, Vec3 offset) {
         double margin = Math.max(0, 1.3 - p.getBbWidth() / 2.0 - .01);
         double maxFeet = Math.max(.2, 2.8 - p.getBbHeight() - .01);
-        double x = getX()+Mth.clamp(Double.isFinite(offset.x) ? offset.x : 0,-margin,margin);
-        double y = getY()+Mth.clamp(Double.isFinite(offset.y) ? offset.y : .2,.2,maxFeet);
-        double z = getZ()+Mth.clamp(Double.isFinite(offset.z) ? offset.z : 0,-margin,margin);
+        double x = getX()+Math.clamp(Double.isFinite(offset.x) ? offset.x : 0,-margin,margin);
+        double y = getY()+Math.clamp(Double.isFinite(offset.y) ? offset.y : .2,.2,maxFeet);
+        double z = getZ()+Math.clamp(Double.isFinite(offset.z) ? offset.z : 0,-margin,margin);
         if (p instanceof ServerPlayer sp && sp.connection != null)
             // 26.3 起传送统一走 PositionMoveRotation + 相对标记：位置给绝对值、旋转标成"相对"且增量为零，等价于保留视角。
             sp.connection.teleport(new PositionMoveRotation(new Vec3(x, y, z), Vec3.ZERO, 0f, 0f),
