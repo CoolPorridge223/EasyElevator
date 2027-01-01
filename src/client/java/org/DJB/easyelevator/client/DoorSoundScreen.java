@@ -379,7 +379,7 @@ public class DoorSoundScreen extends Screen {
      */
     private void message(Component text) {
         // minecraft 可能为 null（理论上到不了这里），故判空；玩家本身不必再看，HUD 一定在。
-        if (minecraft!=null) minecraft.gui.chatListener().handleOverlay(text);
+        if (minecraft!=null) minecraft.gui.setOverlayMessage(text, false);
     }
 
     /**

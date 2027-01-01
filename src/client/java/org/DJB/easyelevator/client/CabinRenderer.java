@@ -399,11 +399,10 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
      * @param x 摄像机 X
      * @param y 摄像机 Y
      * @param z 摄像机 Z
-     * @param partialTicks 帧内进度 0..1（本方法不用，26.3 的形参里多出来的一个）
      * @return 需要绘制时 true
      */
     @Override
-    public boolean shouldRender(T entity,Frustum frustum,double x,double y,double z,float partialTicks) {
+    public boolean shouldRender(T entity,Frustum frustum,double x,double y,double z) {
         return entity.shouldRender(x,y,z)&&frustum.isVisible(entity.getBoundingBox().inflate(0,0,1));
     }
 
@@ -424,7 +423,7 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
         matrices.translate(0,state.yOffset,0);
         // 把 +Z 面转到 FACING 指定的轿厢门方向（NORTH=+Z，EAST=+X，WEST=-X，SOUTH=+Z 默认 0 度）。
         // 26.3 起旋转用 rotateDegrees：mulPose 只剩矩阵 / Transformation 两个重载。
-        matrices.rotateDegrees(Axis.YP,switch(state.facing) {case NORTH->180;case EAST->90;case WEST->-90;default->0;});
+        matrices.mulPose(Axis.YP.rotationDegrees(switch(state.facing) {case NORTH->180;case EAST->90;case WEST->-90;default->0;}));
         // 正面 Z（格）与门板背面 Z（格），均取自 ElevatorParameters，保证与楼层门框的间隙一致。
         float front=(float)ElevatorParameters.CABIN_FRONT_Z;
         float doorBack=(float)ElevatorParameters.CABIN_DOOR_BACK_Z;
@@ -924,7 +923,7 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
         // 实体渲染器传进来的矩阵已经平移到实体位置，因此这里全部用轿厢局部坐标。
         matrices.translate(x,y,z);
         // 26.3 起旋转用 rotateDegrees：mulPose 只剩矩阵 / Transformation 两个重载。
-        if(yawDegrees!=0) matrices.rotateDegrees(Axis.YP,yawDegrees); // 正面（局部 +Z）转到板面朝向
+        if(yawDegrees!=0) matrices.mulPose(Axis.YP.rotationDegrees(yawDegrees)); // 正面（局部 +Z）转到板面朝向
         matrices.scale(scale,-scale,scale); // Y 取负：字体内部坐标是 Y 向下，与告示牌一致；不取负文字会上下颠倒
         // 26.3 的文字改走提交收集器，形参顺序与旧的 Font#drawInBatch 不同：光照在颜色之前
         // （旧版把 packedLight 放在最后），颜色之后依次是背景色与描边色（0 = 都不画）。

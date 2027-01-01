@@ -221,7 +221,7 @@ public class LandingDoorRenderer implements BlockEntityRenderer<LandingDoorBlock
         // 高度取显示屏中线：字体坐标的 y 是这一行的**顶边**，所以再下移半个字高，两行才会被屏幕装住。
         matrices.translate(.5+facing.getStepX()*offset,SCREEN_CENTRE_Y,.5+facing.getStepZ()*offset);
         // 26.3 起旋转用 rotateDegrees：mulPose 只剩矩阵 / Transformation 两个重载。
-        matrices.rotateDegrees(Axis.YP,switch(facing) {case NORTH->180;case EAST->90;case WEST->-90;default->0;});
+        matrices.mulPose(Axis.YP.rotationDegrees(switch(facing) {case NORTH->180;case EAST->90;case WEST->-90;default->0;}));
         // Y 轴取负：字体内部坐标是 Y 向下，与告示牌一致；不取负文字会上下颠倒。
         matrices.scale(FLOOR_SCALE,-FLOOR_SCALE,FLOOR_SCALE);
         float textY=-textRenderer.lineHeight/2f; // 行心 → 顶边（见上）
