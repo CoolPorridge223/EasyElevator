@@ -99,7 +99,7 @@ public class CabinItem extends Item {
         else if (!line.cabins(ctx.getWorld()).isEmpty()) error = "message.easyelevator.existing_cabin";
         else {
             // 用注册好的实体类型创建实体：三种型号各自的构造器负责写入自己的速度与外观，物品无需分支。
-            AbstractCabinEntity cabin = type.get().create(ctx.getWorld());
+            AbstractCabinEntity cabin = type.get().create(ctx.getWorld(), net.minecraft.entity.SpawnReason.MOB_SUMMONED);
             if (cabin == null) error = "message.easyelevator.obstructed"; // 理论上不会发生；宁可按受阻处理也不空指针
             else {
                 cabin.initialize(ctx.getBlockPos(), line.facing());

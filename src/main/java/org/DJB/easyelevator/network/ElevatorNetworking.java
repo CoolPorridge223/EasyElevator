@@ -14,7 +14,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.DJB.easyelevator.Easyelevator;
@@ -667,14 +666,14 @@ public final class ElevatorNetworking {
         }));
         UseItemCallback.EVENT.register((player,world,hand)->{
             // 只看主手：副手会随主手重复触发；潜行 + 空手是拆除轿厢的保留组合，不能与之抢事件。
-            if (hand!=Hand.MAIN_HAND || player.isSpectator() || player.isSneaking()) return TypedActionResult.pass(player.getStackInHand(hand));
+            if (hand!=Hand.MAIN_HAND || player.isSpectator() || player.isSneaking()) return ActionResult.PASS;
             // 用玩家自身碰撞箱查询，等价于"玩家是否站在轿厢内部的 3x3 空间里"。
             for (var cabin:world.getEntitiesByClass(AbstractCabinEntity.class,player.getBoundingBox(),c->c.containsPassenger(player))) {
                 // 仅在逻辑服务端发包；客户端返回成功即可，否则会收到重复面板。
                 if (!world.isClient) open((ServerPlayerEntity)player,cabin);
-                return TypedActionResult.success(player.getStackInHand(hand));
+                return ActionResult.SUCCESS.withNewHandStack(player.getStackInHand(hand));
             }
-            return TypedActionResult.pass(player.getStackInHand(hand));
+            return ActionResult.PASS;
         });
         UseBlockCallback.EVENT.register((player,world,hand,hit)->{
             // 与上面的 UseItem 路径互补：视线命中方块时走这里，未命中方块时走上一个回调。

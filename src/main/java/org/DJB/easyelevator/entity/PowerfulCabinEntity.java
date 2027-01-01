@@ -408,7 +408,7 @@ public class PowerfulCabinEntity extends AbstractCabinEntity {
                 && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)) {
             for (int i = 0; i < cargo.size(); i++) {
                 var stack = cargo.removeStack(i);
-                if (!stack.isEmpty()) dropStack(stack);
+                if (!stack.isEmpty() && getWorld() instanceof net.minecraft.server.world.ServerWorld server) dropStack(server, stack);
             }
             syncCargo();
         }

@@ -648,7 +648,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * 井道深处，也可能轿厢已经走到很远的高度（例如掉线期间行程照常走完）。
      */
     private PlayerEntity findLostPassenger(UUID uuid) {
-        Box column = new Box(getX()-2, getWorld().getBottomY(), getZ()-2, getX()+2, getWorld().getTopY(), getZ()+2);
+        Box column = new Box(getX()-2, getWorld().getBottomY(), getZ()-2, getX()+2, (getWorld().getTopYInclusive() + 1), getZ()+2);
         var found = getWorld().getEntitiesByClass(PlayerEntity.class, column,
                 e -> uuid.equals(e.getUuid()) && !e.isSpectator() && !e.hasVehicle() && insideFootprint(e));
         return found.isEmpty() ? null : found.get(0);
@@ -674,7 +674,7 @@ public abstract class AbstractCabinEntity extends Entity {
         double y = getY()+MathHelper.clamp(Double.isFinite(offset.y) ? offset.y : .2,.2,maxFeet);
         double z = getZ()+MathHelper.clamp(Double.isFinite(offset.z) ? offset.z : 0,-margin,margin);
         if (p instanceof ServerPlayerEntity sp && sp.networkHandler != null)
-            sp.networkHandler.requestTeleport(x, y, z, 0, 0,
+            sp.networkHandler.requestTeleport(new net.minecraft.entity.player.PlayerPosition(new Vec3d(x, y, z), Vec3d.ZERO, 0, 0),
                     java.util.EnumSet.of(PositionFlag.X_ROT, PositionFlag.Y_ROT)); // 相对旋转增量为零，保留视角
         else p.setPosition(x, y, z);
         p.fallDistance = 0; // 清零下落距离：掉队期间累积的下落高度不能在归位瞬间结算成摔落伤害
@@ -774,6 +774,12 @@ public abstract class AbstractCabinEntity extends Entity {
     @Override
     public boolean canHit() { return true; }
 
+    /** 轿厢仅通过回收交互拆除。 */
+    @Override
+    public boolean damage(net.minecraft.server.world.ServerWorld world, net.minecraft.entity.damage.DamageSource source, float amount) {
+        return false;
+    }
+
     /** @return 恒为 false：空心外壳碰撞由 EntityViewMixin 注入 {@link #collisionBoxes()}，实心包围盒会把乘客挡在轿厢外 */
     @Override
     public boolean isCollidable() { return false; } // Hollow collision supplied by EntityViewMixin.
@@ -845,7 +851,7 @@ public abstract class AbstractCabinEntity extends Entity {
         // 也不要在这里加"正在运行就拒绝"之类的守卫——见方法注释里的说明。
         if (player.isSneaking() && player.getStackInHand(hand).isEmpty()
                 && getWorld().getOtherEntities(this, getBoundingBox(), this::containsPassenger).isEmpty()) {
-            if (!player.isCreative()) dropItem(cabinItem()); // 掉回本型号物品：高速车回收成高速车，观光车回收成观光车
+            if (!player.isCreative() && getWorld() instanceof net.minecraft.server.world.ServerWorld server) dropItem(server, cabinItem()); // 掉回本型号物品：高速车回收成高速车，观光车回收成观光车
             discard();
             return ActionResult.SUCCESS;
         }
@@ -1152,7 +1158,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * 因此电梯不会为了通行而触发区块加载或额外的世界生成。
      */
     public boolean spaceClear(Box box) {
-        if (box.minY < getWorld().getBottomY() || box.maxY > getWorld().getTopY() || !getWorld().getWorldBorder().contains(box)) return false; // 高度与世界边界外一律不可通行
+        if (box.minY < getWorld().getBottomY() || box.maxY > (getWorld().getTopYInclusive() + 1) || !getWorld().getWorldBorder().contains(box)) return false; // 高度与世界边界外一律不可通行
         for (BlockPos p : BlockPos.iterate(MathHelper.floor(box.minX), MathHelper.floor(box.minY), MathHelper.floor(box.minZ),
                 MathHelper.floor(box.maxX), MathHelper.floor(box.maxY), MathHelper.floor(box.maxZ)))
             if (!getWorld().isChunkLoaded(p)) return false;

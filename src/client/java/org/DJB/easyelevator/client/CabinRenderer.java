@@ -96,7 +96,7 @@ import org.DJB.easyelevator.logic.*;
  *
  * @param <T> 轿厢实体类型；四种型号共用一个渲染器实例类型，故取共同父类 {@link AbstractCabinEntity}
  */
-public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer<T> {
+public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer<T, CabinRenderer.State> {
     private static final Identifier TEXTURE=Easyelevator.id("textures/entity/cabin.png");
     /**
      * 材质图集的分格。<b>枚举顺序 = 图集格号</b>：四行依次是"舱壁系 / 顶棚系 / 面板系 / 饰面系"，
@@ -327,7 +327,19 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
     /** 构造渲染器。副作用：仅保存 EntityRenderer 上下文（光源、模型加载器等）。 */
     public CabinRenderer(EntityRendererFactory.Context context) { super(context); }
     /** 返回轿厢整张图集贴图；用于外壳与内饰；玻璃单独使用原版贴图。 */
-    @Override public Identifier getTexture(T entity) { return TEXTURE; }
+    /** 1.21.4 的绘制入口仅传渲染状态，保存同一帧的轿厢和插值进度。 */
+    public static final class State extends net.minecraft.client.render.entity.state.EntityRenderState {
+        AbstractCabinEntity cabin;
+        float delta;
+    }
+
+    @Override public State createRenderState() { return new State(); }
+
+    @Override public void updateRenderState(T cabin, State state, float delta) {
+        super.updateRenderState(cabin, state, delta);
+        state.cabin = cabin;
+        state.delta = delta;
+    }
 
     /**
      * 视锥剔除：用"向后加宽一格"的包围盒判定，容纳背面的抱轨导靴（见 {@link #drawGuideShoes}）。
@@ -350,14 +362,14 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
     }
 
     /** 绘制轿厢。只读服务端同步的状态（FACING、DOOR 的插值门进度），不修改任何游戏状态。
-     * @param cabin 目标轿厢实体（普通 / 高速 / 重载 / 观光）
-     * @param yaw 实体朝向角（未使用，朝向由 FACING 决定）
-     * @param delta 渲染插值系数（0..1）
+     * @param state 轿厢当前渲染状态
      * @param matrices 渲染矩阵栈
      * @param buffers 顶点缓冲提供者
      * @param light 打包后的光照值
      */
-    @Override public void render(T cabin,float yaw,float delta,MatrixStack matrices,VertexConsumerProvider buffers,int light) {
+    @Override public void render(State state,MatrixStack matrices,VertexConsumerProvider buffers,int light) {
+        AbstractCabinEntity cabin = state.cabin;
+        float delta = state.delta;
         matrices.push();
         // 只叠加"视觉 Y - 原版插值 Y"的差值（单位：格）：实体自身坐标仍由原版渲染管线提供，
         // 因此碰撞箱、判定与服务端位置完全不受影响，这里只做外观平滑。
@@ -401,7 +413,7 @@ public class CabinRenderer<T extends AbstractCabinEntity> extends EntityRenderer
             drawObservationGlass(matrices,buffers,front,doorBack,light);
             drawGlassDoorPanes(matrices,buffers,light,open); // 门扇中间的玻璃（与玻璃墙同一层）
         }
-        matrices.pop(); super.render(cabin,yaw,delta,matrices,buffers,light);
+        matrices.pop(); super.render(state,matrices,buffers,light);
     }
 
     /**
