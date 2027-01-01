@@ -22,6 +22,11 @@ import net.minecraft.world.BlockView;
  * 会在朝向不一致处断开线路（表现为断轨造成的 BLOCKED 暂停）。
  */
 public class ElevatorRailBlock extends HorizontalFacingBlock {
+    private static final com.mojang.serialization.MapCodec<ElevatorRailBlock> CODEC = createCodec(ElevatorRailBlock::new);
+
+    @Override
+    public com.mojang.serialization.MapCodec<ElevatorRailBlock> getCodec() { return CODEC; }
+
 
     /**
      * @param settings 方块设置（硬度、是否不透明等），由注册处给出

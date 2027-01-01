@@ -57,6 +57,11 @@ import org.DJB.easyelevator.network.ElevatorNetworking;
  * 注册 ID 沿用旧的 {@code easyelevator:call_button}，用于兼容旧存档与旧物品。
  */
 public final class LandingDoorBlock extends HorizontalFacingBlock implements BlockEntityProvider {
+    private static final com.mojang.serialization.MapCodec<LandingDoorBlock> CODEC = createCodec(LandingDoorBlock::new);
+
+    @Override
+    public com.mojang.serialization.MapCodec<LandingDoorBlock> getCodec() { return CODEC; }
+
 
     /**
      * 门在整扇门内的横向位置，0..2（1 = 根所在中列）。
@@ -521,12 +526,12 @@ public final class LandingDoorBlock extends HorizontalFacingBlock implements Blo
      * @param player 破坏者（创造模式不掉落）
      */
     @Override
-    public void onBreak(World world,BlockPos pos,BlockState state,PlayerEntity player) {
+    public BlockState onBreak(World world,BlockPos pos,BlockState state,PlayerEntity player) {
         if(!world.isClient && !isRoot(state)) {
             BlockPos origin=root(state,pos);
             if(isRoot(world.getBlockState(origin))) world.breakBlock(origin,!player.isCreative(),player);
         }
-        super.onBreak(world,pos,state,player);
+        return super.onBreak(world,pos,state,player);
     }
 
     /**
