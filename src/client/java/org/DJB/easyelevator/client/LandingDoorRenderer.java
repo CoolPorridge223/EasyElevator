@@ -5,7 +5,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
@@ -64,7 +63,7 @@ public class LandingDoorRenderer implements BlockEntityRenderer<LandingDoorBlock
      *  贴图纵轴映射到门扇高度（v=0 在上、v=1 在下），因此图里的踢脚板正好落在门扇底部。 */
     private static final Identifier TEXTURE=Easyelevator.id("textures/block/blank_door.png");
     /** 门扇层：1.21.9 起工厂搬到了 {@link RenderLayers}（{@code RenderLayers.entityCutout}）。 */
-    private static final RenderLayer LAYER_LEAF=RenderLayers.entityCutout(TEXTURE);
+    private static final RenderLayer LAYER_LEAF=RenderLayer.getEntityCutout(TEXTURE);
     /** 与轿厢相同，原版无色玻璃不使用整面染色或 alpha 混合。 */
     private static final int GLASS_COLOR=0xFFFFFFFF;
 

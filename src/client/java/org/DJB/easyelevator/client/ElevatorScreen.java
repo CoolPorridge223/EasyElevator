@@ -433,16 +433,13 @@ public class ElevatorScreen extends Screen {
         /**
          * 画按钮本体（不调用父类，避免再叠一层原版长条贴图）。
          *
-         * <p>1.21.11 起 {@code PressableWidget#renderWidget} 是 final（内部只做"画按钮 + 设光标"），
-         * 自绘外观改由抽象方法 {@code drawIcon} 承担；父类每帧都会调用它，观感与旧版一致。
-         *
          * @param ctx 绘制上下文
          * @param mouseX 鼠标 X（像素）
          * @param mouseY 鼠标 Y（像素）
          * @param delta 渲染插值系数
          */
         @Override
-        protected void drawIcon(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        protected void renderWidget(DrawContext ctx,int mouseX,int mouseY,float delta) {
             boolean lit=active&&(isHovered()||isFocused());
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             ctx.fill(x,y,x+w,y+h, !active?0xFF2A3441:lit?0xFFE8F1F8:0xFF5A6A7B);
@@ -495,16 +492,13 @@ public class ElevatorScreen extends Screen {
         /**
          * 画方形按键本体（不调用父类，避免再叠一层原版长条贴图）。
          *
-         * <p>1.21.11 起 {@code PressableWidget#renderWidget} 是 final（内部只做"画按钮 + 设光标"），
-         * 自绘外观改由抽象方法 {@code drawIcon} 承担；父类每帧都会调用它，观感与旧版一致。
-         *
          * @param ctx 绘制上下文
          * @param mouseX 鼠标 X（像素）
          * @param mouseY 鼠标 Y（像素）
          * @param delta 渲染插值系数
          */
         @Override
-        protected void drawIcon(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        protected void renderWidget(DrawContext ctx,int mouseX,int mouseY,float delta) {
             boolean lit=isHovered()||isFocused(), queued=isPlanned(), current=isCurrentFloor();
             int x=getX(), y=getY(), s=getWidth();
             // 三层嵌套色块 = 描边 + 底面 + 内凹面，形成按键的立体感；配色与面板深色底协调。
