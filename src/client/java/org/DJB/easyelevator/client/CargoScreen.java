@@ -104,7 +104,7 @@ public class CargoScreen extends HandledScreen<CargoScreenHandler> {
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         // 1.20.1 的原版调用链里没有任何一环会替我们调 renderBackground（GameRenderer 只调 renderWithTooltip，
         // HandledScreen.render 只调 drawBackground），因此遮罩必须在这里自己先铺一次。
-        renderBackground(context);
+        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         drawMouseoverTooltip(context, mouseX, mouseY);
         if (mouseX >= x + 8 && mouseX < x + 168 && mouseY >= y + 19 && mouseY < y + 46)
@@ -122,7 +122,7 @@ public class CargoScreen extends HandledScreen<CargoScreenHandler> {
      *
      * @param context 绘制上下文
      */
-    @Override public void renderBackground(DrawContext context) {
+    @Override public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0x18000000);
     }
 }

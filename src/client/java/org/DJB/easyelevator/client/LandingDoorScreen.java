@@ -98,7 +98,7 @@ public class LandingDoorScreen extends Screen {
      */
     @Override
     public void render(DrawContext context,int mouseX,int mouseY,float delta) {
-        renderBackground(context);
+        renderBackground(context, mouseX, mouseY, delta);
         context.fill(panelLeft,panelTop,panelLeft+panelWidth,panelTop+panelHeight,PANEL_COLOR);
         context.drawCenteredTextWithShadow(textRenderer,title,width/2,panelTop-PADDING-10,0xFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
@@ -114,7 +114,7 @@ public class LandingDoorScreen extends Screen {
      * @param delta 渲染插值系数
      */
     @Override
-    public void renderBackground(DrawContext context) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0,0,width,height,0x18000000);
     }
 
@@ -158,7 +158,7 @@ public class LandingDoorScreen extends Screen {
          * @param delta 渲染插值系数
          */
         @Override
-        protected void renderButton(DrawContext ctx,int mouseX,int mouseY,float delta) {
+        protected void renderWidget(DrawContext ctx,int mouseX,int mouseY,float delta) {
             boolean lit=isHovered()||isFocused(), queued=pending.getAsBoolean();
             int x=getX(), y=getY(), s=getWidth();
             // 三层嵌套色块 = 描边 + 底面 + 内凹面；配色与选站面板的楼层键同源。
