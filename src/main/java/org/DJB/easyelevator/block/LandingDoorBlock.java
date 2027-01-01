@@ -81,6 +81,11 @@ public final class LandingDoorBlock extends HorizontalDirectionalBlock implement
     /** 根方块到所属轨道的水平距离，单位：格（沿 FACING 的反方向计数，按方块坐标算，不是中间空 3 格）。 */
     public static final int RAIL_DISTANCE = 3;
 
+    private static final com.mojang.serialization.MapCodec<LandingDoorBlock> CODEC = simpleCodec(LandingDoorBlock::new);
+
+    @Override
+    protected com.mojang.serialization.MapCodec<LandingDoorBlock> codec() { return CODEC; }
+
     /**
      * @param settings 方块设置（硬度、是否不透明等），由注册处给出
      */
