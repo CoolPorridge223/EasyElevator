@@ -542,7 +542,7 @@ public final class ElevatorNetworking {
         PayloadTypeRegistry.playC2S().register(SetBaseFloor.ID,SetBaseFloor.CODEC);
         PayloadTypeRegistry.playC2S().register(DoorSoundUpload.ID,DoorSoundUpload.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestDoorSound.ID,RequestDoorSound.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(SelectStop.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(SelectStop.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             // 处理器在网络线程被调用，而实体/方块查询必须在服务端主线程执行，故整体切回主线程。
             var player=context.player();
             // 旁观者或已死亡玩家不应能操作轿厢；这里再挡一次，避免只靠客户端 ui 状态。
@@ -560,7 +560,7 @@ public final class ElevatorNetworking {
         }));
         // 面板上的"开门 / 关门"键：与选站同样不信任客户端，服务端重新定位轿厢、核对乘客身份，
         // 开门还要求车体精确停在某个完整站点（AbstractCabinEntity.doorCommand 内部用线路站点列表校验）。
-        ServerPlayNetworking.registerGlobalReceiver(DoorCommand.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(DoorCommand.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
             var entity=player.getServerWorld().getEntityById(payload.entityId());
@@ -571,7 +571,7 @@ public final class ElevatorNetworking {
         }));
         // 楼层门面板上的"上行 / 下行"按钮：坐标不可信，服务端重新扫描线路、核对"恰好一辆轿厢"后登记厅外呼叫；
         // 登记完立刻把该站最新的点亮状态回推给附近客户端（含按按钮的这位），按钮当场变红。
-        ServerPlayNetworking.registerGlobalReceiver(HallCallButton.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(HallCallButton.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
             var world=player.getServerWorld();
@@ -592,7 +592,7 @@ public final class ElevatorNetworking {
         }));
         // 门专属设置面板上的任意一次修改（开关 / 换音效 / 试听）：坐标不可信，服务端重新定位整扇门，
         // 把改动落进方块实体 NBT（随区块存档），然后把最新快照回推给所有正在看这扇门的人（全服同步）。
-        ServerPlayNetworking.registerGlobalReceiver(DoorSoundCommand.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(DoorSoundCommand.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
             var world=player.getServerWorld();
@@ -610,14 +610,14 @@ public final class ElevatorNetworking {
         }));
         // 面板上的"设为基准层"按钮：行为与旧版的"潜行右键门"完全一致（见 LandingDoorBlock#setFloorBase），
         // 只是入口从右键组合挪进了设置界面。
-        ServerPlayNetworking.registerGlobalReceiver(SetBaseFloor.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(SetBaseFloor.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
             LandingDoorBlock.setFloorBase(player.getServerWorld(),payload.station(),player,payload.on());
         }));
         // 自定义到站音效上传：客户端携带的字节视为不可信输入——重新校验玩家、整扇门、ogg 魔数与大小上限，
         // 通过后才写入权威副本目录。落盘失败只回一条提示（音效是表现层，不该把服务端刻带崩）。
-        ServerPlayNetworking.registerGlobalReceiver(DoorSoundUpload.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(DoorSoundUpload.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
             byte[] bytes=payload.bytes();
@@ -650,7 +650,7 @@ public final class ElevatorNetworking {
         // 因此专用服务器上同样全服一致，不需要另外托管资源包 URL。
         // 鉴权只需"非旁观且存活"：音效是公开的表现层数据（谁都能在同一站听到），
         // 且总量被 MAX_SLOTS 与单文件上限钉死，一次补齐最多几十条包。
-        ServerPlayNetworking.registerGlobalReceiver(RequestDoorSound.ID,(payload,context)->context.server().execute(()->{
+        ServerPlayNetworking.registerGlobalReceiver(RequestDoorSound.ID,(payload,context)->context.player().getServerWorld().getServer().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
             if (payload.slot()!=RequestDoorSound.ALL_SLOTS) {

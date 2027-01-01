@@ -4,7 +4,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.client.item.TooltipType;
 import net.minecraft.util.Formatting;
 import java.util.List;
 import net.minecraft.text.Text;

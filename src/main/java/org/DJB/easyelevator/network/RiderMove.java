@@ -118,7 +118,7 @@ public record RiderMove(int cabinId, long tick, double x, double y, double z,
      * 触发原版速度/碰撞/传送校验（本包不豁免任何一条）。
      *
      * @param player 发包的玩家；<b>只允许在服务端主线程调用</b>（{@link #register()} 的接收器已用
-     *               {@code context.server().execute} 切回主线程）
+     *               {@code context.player().getServerWorld().getServer().execute} 切回主线程）
      */
     public void apply(ServerPlayerEntity player) {
         double adjustedY = y;
@@ -149,6 +149,6 @@ public record RiderMove(int cabinId, long tick, double x, double y, double z,
     public static void register() {
         PayloadTypeRegistry.playC2S().register(ID, CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ID, (packet, context) ->
-                context.server().execute(() -> packet.apply(context.player())));
+                context.player().getServerWorld().getServer().execute(() -> packet.apply(context.player())));
     }
 }

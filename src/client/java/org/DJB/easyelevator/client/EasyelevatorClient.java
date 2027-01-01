@@ -68,44 +68,44 @@ public class EasyelevatorClient implements ClientModInitializer {
         EntityRendererRegistry.register(Easyelevator.POWERFUL_CABIN,CabinRenderer::new);
         // 楼层门门扇是连续滑动的几何，方块模型做不到逐帧插值，因此交给方块实体渲染器绘制（门框仍由方块模型画）。
         BlockEntityRendererRegistry.register(Easyelevator.LANDING_DOOR_BE,LandingDoorRenderer::new);
-        // 网络回调不在主线程：所有客户端状态修改都必须回到客户端线程（context.client().execute）执行，避免数据竞争。
+        // 网络回调不在主线程：所有客户端状态修改都必须回到客户端线程（net.minecraft.client.MinecraftClient.getInstance().execute）执行，避免数据竞争。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.MotionFrame.ID,(payload,context)->
-                context.client().execute(()->CabinMotion.receive(payload)));
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->CabinMotion.receive(payload)));
         // 服务端校验过乘客身份与站点列表后才发 OpenPanel，这里直接开界面；面板内容全部来自包，不信任客户端本地状态。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.OpenPanel.ID,(payload,context)->
-                context.client().execute(()->context.client().setScreen(new ElevatorScreen(payload))));
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->net.minecraft.client.MinecraftClient.getInstance().setScreen(new ElevatorScreen(payload))));
         // 停靠计划变化（到达、取消、新请求）时服务端会推 PanelState：只刷新"已经为这辆轿厢打开的面板"，
         // 因此不会给没开面板的乘客弹出界面；面板里据此把已加入计划的站点标红。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.PanelState.ID,(payload,context)->
-                context.client().execute(()->{
-                    if(context.client().currentScreen instanceof ElevatorScreen screen && screen.entityId()==payload.entityId())
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->{
+                    if(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof ElevatorScreen screen && screen.entityId()==payload.entityId())
                         screen.applyState(payload.planned(),payload.baseFloorY());
                 }));
         // 厅外呼叫面板：右键楼层门时服务端下发 OpenHallPanel，这里直接开界面（内容全部来自包，不信任本地状态）。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.OpenHallPanel.ID,(payload,context)->
-                context.client().execute(()->context.client().setScreen(new LandingDoorScreen(payload))));
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->net.minecraft.client.MinecraftClient.getInstance().setScreen(new LandingDoorScreen(payload))));
         // 点亮状态刷新（登记成功 / 轿厢到站清扫 / 门被拆）：只更新"已经为这个站点打开的面板"，绝不会主动弹界面。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.HallPanelState.ID,(payload,context)->
-                context.client().execute(()->{
-                    if(context.client().currentScreen instanceof LandingDoorScreen screen && screen.station().equals(payload.station()))
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->{
+                    if(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof LandingDoorScreen screen && screen.station().equals(payload.station()))
                         screen.applyState(payload.up(),payload.down());
                 }));
         // 门专属设置面板（潜行右键楼层门时服务端下发 OpenDoorPanel）：打开或刷新界面。
         // 面板内容全部来自包（单扇门的设置存在方块实体里），客户端不推导、不缓存，因此"别人改过的设置"也如实显示。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.OpenDoorPanel.ID,(payload,context)->
-                context.client().execute(()->{
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->{
                     // 已经为同一扇门开着面板时只刷新内容：避免每次点按钮都重建界面（会打断连点）。
-                    if(context.client().currentScreen instanceof DoorSoundScreen screen && screen.station().equals(payload.station()))
+                    if(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DoorSoundScreen screen && screen.station().equals(payload.station()))
                         screen.apply(payload.enabled(),payload.choice(),payload.baseFloor(),payload.preview());
                     // 广播只刷新：不能抢走旁观者的游戏画面、背包或另一扇门的面板。
-                    else if (payload.open()) context.client().setScreen(new DoorSoundScreen(payload));
+                    else if (payload.open()) net.minecraft.client.MinecraftClient.getInstance().setScreen(new DoorSoundScreen(payload));
                 }));
         // 收到某个门槽的音频内容（服务端分发、或进服补齐的回应）：存进权威副本 -> 标记待重载。
         // 这一步让"上传者以外的玩家、以及上传之后才进服的人"也能听到同一段音频。
         // 只标记、不立刻重载：进服补齐会连着来很多条，逐条 reloadResources 会让资源管理器重建很多次
         // （每一次都弹那个红色 Mojang 画面）；真正的重载统一放在本刻末尾做一次。
         ClientPlayNetworking.registerGlobalReceiver(ElevatorNetworking.DoorSoundData.ID,(payload,context)->
-                context.client().execute(()->{
+                net.minecraft.client.MinecraftClient.getInstance().execute(()->{
                     if(payload.bytes().length==0) return; // 服务端也没有这份音频：保持静音，不做无谓重载
                     if(DoorSoundPersistence.store(payload.slot(),payload.bytes())) doorSoundReloadPending=true;
                 }));
