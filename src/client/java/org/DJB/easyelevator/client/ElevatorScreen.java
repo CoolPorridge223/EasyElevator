@@ -322,15 +322,15 @@ public class ElevatorScreen extends Screen {
         context.fill(plaqueLeft,plaqueTop,plaqueLeft+PLAQUE_W,plaqueTop+PLAQUE_H,BORDER_COLOR);
         context.fill(plaqueLeft+1,plaqueTop+1,plaqueLeft+PLAQUE_W-1,plaqueTop+PLAQUE_H-1,0xFF2B3542);
         context.fill(plaqueLeft+2,plaqueTop+2,plaqueLeft+PLAQUE_W-2,plaqueTop+PLAQUE_H-2,FLOOR_PANEL_COLOR);
-        context.getMatrices().push();
+        context.getMatrices().pushMatrix();
         // 以指示牌中心为原点放大；缩放后仍按"文字宽度的一半"定位，保证严格居中。
-        context.getMatrices().translate(plaqueLeft+PLAQUE_W/2f,plaqueTop+(PLAQUE_H-textRenderer.fontHeight*FLOOR_TEXT_SCALE)/2f,0);
-        context.getMatrices().scale(FLOOR_TEXT_SCALE,FLOOR_TEXT_SCALE,1f);
+        context.getMatrices().translate(plaqueLeft+PLAQUE_W/2f,plaqueTop+(PLAQUE_H-textRenderer.fontHeight*FLOOR_TEXT_SCALE)/2f);
+        context.getMatrices().scale(FLOOR_TEXT_SCALE,FLOOR_TEXT_SCALE);
         // 不带阴影：带阴影时字会整体偏右下 1 像素，放大 2 倍后看起来就是"没居中"。
         // 深底红字本身对比度足够，这里用手动居中的无阴影绘制。
         Text floorLabel=Text.literal(FloorIndicator.format(floor));
         context.drawText(textRenderer,floorLabel,-textRenderer.getWidth(floorLabel)/2,0,FLOOR_TEXT_COLOR,false);
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
         // 右侧剩余区域的水平中心：状态行与页数行都对齐到这里，避免和左边放大的指示牌挤在一起。
         int textCenter=plaqueLeft+PLAQUE_W+(panelLeft+panelWidth-PADDING-plaqueLeft-PLAQUE_W)/2;
         if(cabin!=null) {

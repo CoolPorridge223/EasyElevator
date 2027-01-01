@@ -92,7 +92,7 @@ public class LandingDoorRenderer implements BlockEntityRenderer<LandingDoorBlock
      * @param overlay 覆盖层（未使用，交给 {@link BoxMesh} 填默认值）
      */
     @Override
-    public void render(LandingDoorBlockEntity door,float tickDelta,MatrixStack matrices,VertexConsumerProvider buffers,int light,int overlay) {
+    public void render(LandingDoorBlockEntity door,float tickDelta,MatrixStack matrices,VertexConsumerProvider buffers,int light,int overlay,net.minecraft.util.math.Vec3d cameraPos) {
         BlockState state=door.getCachedState();
         // 方块实体只在根方块创建，这里再挡一次：万一其它部件也带上实体，也不会把整扇门画 9 遍
         if(!LandingDoorBlock.isRoot(state)) return;
@@ -203,5 +203,5 @@ public class LandingDoorRenderer implements BlockEntityRenderer<LandingDoorBlock
      * @return 恒为 true
      */
     @Override
-    public boolean rendersOutsideBoundingBox(LandingDoorBlockEntity door) { return true; }
+    public boolean rendersOutsideBoundingBox() { return true; }
 }

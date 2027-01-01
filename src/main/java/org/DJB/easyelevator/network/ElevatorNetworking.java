@@ -546,7 +546,7 @@ public final class ElevatorNetworking {
             var player=context.player();
             // 旁观者或已死亡玩家不应能操作轿厢；这里再挡一次，避免只靠客户端 ui 状态。
             if (player.isSpectator() || !player.isAlive()) return;
-            var entity=player.getServerWorld().getEntityById(payload.entityId());
+            var entity=player.getWorld().getEntityById(payload.entityId());
             // Never trust a client-provided cabin, station index, distance or line identifier.
             // 客户端可伪造任意实体 id：必须确认它在本玩家世界内、确实是轿厢、且本玩家是车上乘客。
             if (!(entity instanceof AbstractCabinEntity cabin) || !cabin.containsPassenger(player)) return;
@@ -562,7 +562,7 @@ public final class ElevatorNetworking {
         ServerPlayNetworking.registerGlobalReceiver(DoorCommand.ID,(payload,context)->context.server().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
-            var entity=player.getServerWorld().getEntityById(payload.entityId());
+            var entity=player.getWorld().getEntityById(payload.entityId());
             if (!(entity instanceof AbstractCabinEntity cabin) || !cabin.containsPassenger(player)) return;
             if (cabin.doorCommand(payload.open())) open(player,cabin); // 成功后刷一次面板：计划可能已经变了
             else player.sendMessage(Text.translatable(payload.open()
@@ -573,7 +573,7 @@ public final class ElevatorNetworking {
         ServerPlayNetworking.registerGlobalReceiver(HallCallButton.ID,(payload,context)->context.server().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
-            var world=player.getServerWorld();
+            var world=player.getWorld();
             BlockPos origin=payload.station();
             if (!world.isChunkLoaded(origin)) return;
             BlockState state=world.getBlockState(origin);
@@ -594,7 +594,7 @@ public final class ElevatorNetworking {
         ServerPlayNetworking.registerGlobalReceiver(DoorSoundCommand.ID,(payload,context)->context.server().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
-            var world=player.getServerWorld();
+            var world=player.getWorld();
             BlockPos origin=payload.station();
             LandingDoorBlockEntity door=doorEntity(world,origin);
             if (door==null) { player.sendMessage(Text.translatable("message.easyelevator.invalid_stop"),true); return; }
@@ -612,7 +612,7 @@ public final class ElevatorNetworking {
         ServerPlayNetworking.registerGlobalReceiver(SetBaseFloor.ID,(payload,context)->context.server().execute(()->{
             var player=context.player();
             if (player.isSpectator() || !player.isAlive()) return;
-            LandingDoorBlock.setFloorBase(player.getServerWorld(),payload.station(),player,payload.on());
+            LandingDoorBlock.setFloorBase(player.getWorld(),payload.station(),player,payload.on());
         }));
         // 自定义到站音效上传：客户端携带的字节视为不可信输入——重新校验玩家、整扇门、ogg 魔数与大小上限，
         // 通过后才写入权威副本目录。落盘失败只回一条提示（音效是表现层，不该把服务端刻带崩）。
@@ -621,7 +621,7 @@ public final class ElevatorNetworking {
             if (player.isSpectator() || !player.isAlive()) return;
             byte[] bytes=payload.bytes();
             if (bytes.length==0 || bytes.length>MAX_AUDIO_BYTES) { player.sendMessage(Text.translatable("message.easyelevator.door_sound_upload_failed"),true); return; }
-            var world=player.getServerWorld();
+            var world=player.getWorld();
             BlockPos origin=payload.station();
             LandingDoorBlockEntity door=doorEntity(world,origin);
             if (door==null) { player.sendMessage(Text.translatable("message.easyelevator.invalid_stop"),true); return; }
@@ -785,7 +785,7 @@ public final class ElevatorNetworking {
      * @param preview 本次要提示的试听状态（打开面板时恒为 {@link OpenDoorPanel#PREVIEW_NONE}）
      */
     public static void sendDoorPanel(ServerPlayerEntity player,BlockPos origin,int preview) {
-        if (!(player.getServerWorld() instanceof ServerWorld server)) return;
+        ServerWorld server = player.getWorld();
         OpenDoorPanel payload=doorPanel(server,origin,preview,true);
         if (payload!=null) ServerPlayNetworking.send(player,payload);
     }
