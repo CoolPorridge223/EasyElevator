@@ -310,7 +310,7 @@ public class ElevatorScreen extends Screen {
     public void render(DrawContext context,int mouseX,int mouseY,float delta) {
         var cabin=cabin();
         updateDoorButtons(cabin); // 可用性跟着轿厢状态走，因此放在 render 里每帧刷新
-        renderBackground(context);
+        renderBackground(context, mouseX, mouseY, delta);
         // 面板底：不透明深色（早先用半透明时，井道与轿厢内面板的红字会从底下透出来）+ 1 像素外框。
         context.fill(panelLeft,panelTop,panelLeft+panelWidth,panelTop+panelHeight,PANEL_COLOR);
         drawFrame(context,panelLeft,panelTop,panelWidth,panelHeight,BORDER_COLOR);
@@ -380,7 +380,7 @@ public class ElevatorScreen extends Screen {
      * 1.20.1 的签名只有 context 一个参数（鼠标坐标与帧插值由调用方 {@link #render} 传入的版本是 1.21 才有的）。
      */
     @Override
-    public void renderBackground(DrawContext context) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         // Screen.renderBackground applies the vanilla blur shader. A light tint keeps the world
         // and its text sharp, and cannot blur title/status text already drawn by another pass.
         context.fill(0,0,width,height,0x18000000);

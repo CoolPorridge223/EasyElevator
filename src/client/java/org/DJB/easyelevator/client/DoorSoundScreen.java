@@ -378,7 +378,7 @@ public class DoorSoundScreen extends Screen {
     @Override
     public void render(DrawContext context,int mouseX,int mouseY,float delta) {
         if (previewFlash>0) previewFlash--; // 闪烁按帧递减，够用且不必额外挂刻事件
-        renderBackground(context);
+        renderBackground(context, mouseX, mouseY, delta);
         context.fill(panelLeft,panelTop,panelLeft+CONTENT_W,panelTop+BLOCK_H,PANEL_COLOR);
         // 标题与副标题都画在面板内部，各自占一段高度（见 TITLE_H / HEADER_H 的说明）
         context.drawCenteredTextWithShadow(textRenderer,title,width/2,panelTop+PAD-2,TITLE_COLOR);
@@ -433,7 +433,7 @@ public class DoorSoundScreen extends Screen {
      * @param delta 渲染插值系数
      */
     @Override
-    public void renderBackground(DrawContext context) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0,0,width,height,0x18000000);
     }
 

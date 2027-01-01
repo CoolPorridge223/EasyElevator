@@ -206,12 +206,11 @@ public abstract class AbstractCabinEntity extends Entity {
      * @param yaw 原版追踪包给出的偏航角（单位：度）
      * @param pitch 原版追踪包给出的俯仰角（单位：度）
      * @param steps 原版要求的插值步数（单位：刻）
-     * @param interpolate 原版是否要求插值（1.20.1 的签名比 1.21 多这一个参数，原样透传父类）
      */
     @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int steps, boolean interpolate) {
+    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int steps) {
         if (!getWorld().isClient || !clientMotionControlled)
-            super.updateTrackedPositionAndAngles(x, y, z, yaw, pitch, steps, interpolate);
+            super.updateTrackedPositionAndAngles(x, y, z, yaw, pitch, steps);
     }
 
     /** 读档后等待名册乘客归位的剩余刻数（刻）；0 = 本刻无需等待（名册已齐或等待窗口已用尽）。 */
