@@ -1,8 +1,23 @@
 # EasyElevator
 
-Minecraft **1.20.1** · Fabric Loader **0.19.5** · Fabric API **0.92.12+1.20.1** · Java **17**。
+Minecraft **1.20.1**，Fabric Loader **0.19.5**，Fabric API **0.92.12+1.20.1**，Java **17**。
 
-当前模组版本 **2.3.1+1.20.1**（本分支是 **Minecraft 1.20.1** 线；`main` 分支是 1.21.1 线，两条线共用同一份源码）。六个组件：电梯轨道、楼层电梯门，以及四种电梯轿厢（普通／高速／观光／重载）。四种轿厢共用 `entity/AbstractCabinEntity` 的运动、门联锁与乘客恢复实现；重载型号另有 **27 格货舱**，货量会改变载客上限和内部货箱外观。模型含扶手、顶灯、操纵面板与载重铭牌，到站支持按楼层选择或上传音频；运行音默认静音，开关门不发声。
+## 安装与升级
+
+从 [2.3.4 发布页](https://github.com/CoolPorridge223/EasyElevator/releases/tag/EasyElevator_v2.3.4) 下载 **easyelevator-2.3.4+1.20.1.jar**，与对应版本的 Fabric API 一起放入 `mods`。先移除旧版 EasyElevator，客户端和服务端使用相同文件。已有电梯可以继续使用，升级游戏版本前请备份世界。
+
+本分支为 `mc/1.20.1/fabric`。其他游戏版本请在发布页按完整版本号选择。使用 Forge 1.20.1 的玩家请下载 [Forge 版](https://github.com/CoolPorridge223/EasyElevator_Forge/releases/tag/v2.3.4-forge-1.20.1)。
+
+## 2.3.4 更新
+
+- 修复站在轿厢地板或货箱上时行走变慢、人物上下抖动，以及运行中反复提示“检查轨道或障碍”的问题。
+- 服务器校正玩家位置时，轿厢等待确认并保留速度曲线。玩家已在新位置时，客户端不会再抬升一次。
+- 井道内有真实方块或非乘客实体时，轿厢停车。清障后继续原行程，等待期间不反复起步。
+- 安装 Lithium 时，模组会请求关闭可能跳过轿厢外壳的两项碰撞优化。这两项设置作用于整个游戏实例，其余优化保留，无需编辑配置文件。
+
+如果仍有异常，请在 [#2](https://github.com/CoolPorridge223/EasyElevator/issues/2) 留下游戏、加载器、EasyElevator 和优化模组版本，注明单人或服务器、轿厢类型，以及发生在静止、上行还是下行。请先检查井道净空和轨道连续性。
+
+六个组件包括电梯轨道、楼层电梯门，以及四种电梯轿厢（普通／高速／观光／重载）。四种轿厢共用 `entity/AbstractCabinEntity` 的运动、门联锁与乘客恢复实现；重载型号另有 **27 格货舱**，货量会改变载客上限和内部货箱外观。模型含扶手、顶灯、操纵面板与载重铭牌，到站支持按楼层选择或上传音频；运行音默认静音，开关门不发声。
 
 **文档导航**
 
@@ -197,26 +212,7 @@ Minecraft **1.20.1** · Fabric Loader **0.19.5** · Fabric API **0.92.12+1.20.1*
 
 ## 构建
 
-先将 `JAVA_HOME` 指向一个**完整 JDK**（Gradle 进程用 21 或 17 都行；编译与运行 MC 1.20.1 由 `build.gradle` 里 toolchain 指定的 **JDK 17** 完成），然后在项目目录执行：
-
-```powershell
-.\gradlew.bat build
-```
-
-成品在 `build/libs/easyelevator-2.3.1+1.20.1.jar`；带 `-sources` 后缀的是源码包，不放入 mods 文件夹。
-
-完整说明见 [工程构建与打包说明书](docs/BUILD_AND_PACKAGING.md)；所有运行、精度、动画、尺寸、面板和音效参数见 [电梯参数手册](docs/PARAMETERS.md)。
-
-两种打包（先按上面设置好 `JAVA_HOME`）：
-
-```powershell
-.\gradlew.bat packageRelease
-.\gradlew.bat packageProject
-```
-
-开发启动：`.\gradlew.bat runClient`。
-
-工程内**没有常驻自动化测试**：`build.gradle` 关闭了 `test` / `testClasses`，所有验收都在真实客户端/服务器里按 [人工验收清单](docs/TESTING.md) 逐项确认（需要真人进游戏）。
+使用 JDK 17，在项目目录运行 `.\gradlew.bat build`，安装包位于 `build/libs/easyelevator-2.3.4+1.20.1.jar`。开发客户端使用 `.\gradlew.bat runClient`。不要安装文件名带 `-sources` 的源码包。
 
 ## 文件组织
 
