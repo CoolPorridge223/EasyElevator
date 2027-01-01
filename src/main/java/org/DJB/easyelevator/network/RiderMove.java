@@ -141,7 +141,8 @@ public record RiderMove(int cabinId, long tick, double x, double y, double z,
             double relativeY = y - seenY;
             if (Double.isFinite(seenY) && relativeY >= -.1 && relativeY <= 2.8
                     && Math.abs(x - cabin.getX()) <= 1.9 && Math.abs(z - cabin.getZ()) <= 1.9) {
-                adjustedY = RiderMotionHistory.rebase(y, seenY, cabin.getY());
+                // 原版校验前消除支撑面上的舍入误差，避免服务端将脚底判成新碰撞。
+                adjustedY = cabin.supportedY(player, x, RiderMotionHistory.rebase(y, seenY, cabin.getY()), z);
             }
         }
         player.networkHandler.onPlayerMove(vanilla(adjustedY));

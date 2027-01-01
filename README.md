@@ -1,20 +1,25 @@
 # EasyElevator
 
-Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.11** · Java **21**。
+Minecraft **1.21.11**，Fabric Loader **0.19.2**，Fabric API **0.141.6+1.21.11**，Java **21**。
 
-当前模组版本 **2.3.1+1.21.11**。六个组件：电梯轨道、楼层电梯门，以及四种电梯轿厢（普通／高速／观光／重载）。四种轿厢共用 `entity/AbstractCabinEntity` 的运动、门联锁与乘客恢复实现；重载型号另有 **27 格货舱**，货量会改变载客上限和内部货箱外观。模型含扶手、顶灯、操纵面板与载重铭牌，到站支持按楼层选择或上传音频；运行音默认静音，开关门不发声。
+## 安装与升级
 
-**文档导航**
+从 [2.3.4 发布页](https://github.com/CoolPorridge223/EasyElevator/releases/tag/EasyElevator_v2.3.4) 下载 **easyelevator-2.3.4+1.21.11.jar**，与对应版本的 Fabric API 一起放入 `mods`。先移除旧版 EasyElevator，客户端和服务端使用相同文件。已有电梯可以继续使用，升级游戏版本前请备份世界。
 
-| 文档 | 读者 | 内容 |
-| --- | --- | --- |
-| **本文** | 玩家 | 搭建与使用、呼叫调度规则、门音效设置、行为说明 |
-| [重载电梯运货](docs/CARGO.md) | 玩家 / 开发者 | 装卸交互、货量与限载、货箱碰撞、保存与联机 |
-| [项目开发手册](docs/PROJECT_MANUAL.md) | 接手者 / 贡献者 | 架构分层、文件与函数调用关系、关键类、对外接口、扩展指南、故障定位 |
-| [电梯参数手册](docs/PARAMETERS.md) | 调参 / 排查 | 每个常量的数值、单位、派生公式与联动修改清单 |
-| [模型、音效与门动画接口](docs/ASSET_INTEGRATION.md) | 做素材 / 资源包 | 模型、贴图、音效、门动画的替换接口与几何不变量 |
-| [工程构建与打包说明书](docs/BUILD_AND_PACKAGING.md) | 构建 / 发布 | 环境固定项、命令速查、发布包与工程包、IDEA 设置、常见故障 |
-| [人工验收清单](docs/TESTING.md) | 测试 | 进游戏逐项确认的检查清单（含历史回归项的成因说明） |
+本分支为 `mc/1.21.11/fabric`。其他游戏版本请在发布页按完整版本号选择。使用 Forge 1.20.1 的玩家请下载 [Forge 版](https://github.com/CoolPorridge223/EasyElevator_Forge/releases/tag/v2.3.4-forge-1.20.1)。
+
+## 2.3.4 更新
+
+- 修复站在轿厢地板或货箱上时行走变慢、人物上下抖动，以及运行中反复提示“检查轨道或障碍”的问题。
+- 服务器校正玩家位置时，轿厢等待确认并保留速度曲线。玩家已在新位置时，客户端不会再抬升一次。
+- 井道内有真实方块或非乘客实体时，轿厢停车。清障后继续原行程，等待期间不反复起步。
+- 安装 Lithium 时，模组会请求关闭可能跳过轿厢外壳的两项碰撞优化。这两项设置作用于整个游戏实例，其余优化保留，无需编辑配置文件。
+
+如果仍有异常，请在 [#2](https://github.com/CoolPorridge223/EasyElevator/issues/2) 留下游戏、加载器、EasyElevator 和优化模组版本，注明单人或服务器、轿厢类型，以及发生在静止、上行还是下行。请先检查井道净空和轨道连续性。
+
+六个组件包括电梯轨道、楼层电梯门，以及四种电梯轿厢（普通／高速／观光／重载）。四种轿厢共用 `entity/AbstractCabinEntity` 的运动、门联锁与乘客恢复实现；重载型号另有 **27 格货舱**，货量会改变载客上限和内部货箱外观。模型含扶手、顶灯、操纵面板与载重铭牌，到站支持按楼层选择或上传音频；运行音默认静音，开关门不发声。
+
+[项目开发手册](docs/PROJECT_MANUAL.md)
 
 ## 2.3.1 更新
 
@@ -28,7 +33,7 @@ Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.1
 - 后部随货量出现最多 6 个可碰撞货箱（三列两层）：外观与碰撞同源，可以站上去；新箱体位置有人或动物时限制继续装货，避免穿模。
 - 货物随轿厢保存（原版容器格式，保留槽位/数量/物品组件），旧存档按空货舱读取；回收与销毁掉出货物一次，区块卸载与停服不掉货。
 - **重载轿厢速度改为普通梯的 2/3**（≈2.67 格/秒）：加/减速段同为 48 刻，但距离更短（3.2 格 vs 4.8 格），启停更温和——这是"装得多"的代价。
-- 新增货舱菜单注册（`easyelevator:cargo`）与重载轿厢的货量同步字段，**服务器与所有客户端需同时升级**。普通、高速、观光电梯行为不变（仍是固定 8 人限载）。详见 [运货说明](docs/CARGO.md)。
+- 新增货舱菜单注册（`easyelevator:cargo`）与重载轿厢的货量同步字段，**服务器与所有客户端需同时升级**。普通、高速、观光电梯行为不变（仍是固定 8 人限载）。详见 运货说明。
 
 ## 2.2.1 更新
 
@@ -62,7 +67,7 @@ Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.1
 - 三种轿厢改为局部照明：外壳保持环境光，顶灯仅向下发亮，朝向灯具的舱内表面按距离补光。
 - 观光轿厢和配套楼层门统一使用原版无色玻璃贴图，透明像素直接丢弃，取消整面灰白或蓝色叠色；玻璃正反面使用正确法线。
 - 保留现有模型尺寸、门底防闪烁、S 形运动、故障脱困和自定义到站音效；不改存档格式，不修改光影文件。
-- 本版照明作用于轿厢模型表面，不提供世界动态光源；移动实体玻璃不自动获得光影包的地形玻璃专用反射/折射。实际光影画面仍按 [验收清单](docs/TESTING.md) 检查。
+- 本版照明作用于轿厢模型表面，不提供世界动态光源；移动实体玻璃不自动获得光影包的地形玻璃专用反射/折射。实际光影画面仍按 验收清单 检查。
 
 ## 搭建和使用
 
@@ -135,7 +140,7 @@ Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.1
 - 内饰的几何全部写在 `CabinRenderer` 的三张数据表里（`STANDARD_PARTS` / `POWERFUL_PARTS` / `OBSERVATION_PARTS`，每行 = 坐标 + 材质格号 + 是否自发光），改内饰就是改那张表；三张表的最后 6 行（操纵面板）必须逐字相同，因为观光舱与重载舱同样要显示层号与呼梯键；`POWERFUL_PARTS` 的前 12 行必须与 `STANDARD_PARTS` 的前 12 行逐字相同（"保留原来样貌"）。改这三张表时请手工核对（原先由已移除的 `tools/generate_art.py` 自动校验）："不越界 / 不留共面 / 格号合法 / 面板三舱一致 / 重载舱保留普通内饰且至少多出一件"。
 - **灯光集中在舱内**：外壳、玻璃和导靴保持环境光；`CabinLighting.surface` 根据面中心、法线和灯位给朝向灯具的舱内表面补光，随距离衰减，上限 13 级。灯罩只有朝下的面使用 15 级方块光，侧边和背面保持环境光；天光分量不变，不修改世界光照或存档。**重载舱有两盏顶灯，因此它的舱内与外壳内面改走 `CabinLighting.surfaceTwoLamps`**（取两盏灯里更亮的一盏，而不是相加，上限仍是 13 级），门口一带因此比普通舱更亮；另外三种型号仍然只按舱顶后侧那一盏灯补光，观感与 2.2.0 逐像素相同。
 - 整舱只用一张 4×4 的**材质图集** `textures/entity/cabin.png`，`CabinRenderer.Mat` 的枚举顺序就是格号；换配色只改 PNG，不用碰代码。重载舱与普通舱共用这张图集（重载件用的还是亮钢、扶手、灯罩、铭牌那几格），只有**物品图标**额外用一张红色负载板 `blank_powerful.png`。
-- **玻璃使用原版透明材质**：`GlassLayers` 绑定 `minecraft:textures/block/glass.png`，顶点色统一 `0xFFFFFFFF`，通过原版 cutout 管线丢弃透明像素。世界玻璃不再使用有色图集格或低 alpha 覆盖层；`blank_glass.png` 仅用于物品图标。资源包可替换原版玻璃贴图，相关接口见 [材质说明](docs/ASSET_INTEGRATION.md)。
+- **玻璃使用原版透明材质**：`GlassLayers` 绑定 `minecraft:textures/block/glass.png`，顶点色统一 `0xFFFFFFFF`，通过原版 cutout 管线丢弃透明像素。世界玻璃不再使用有色图集格或低 alpha 覆盖层；`blank_glass.png` 仅用于物品图标。资源包可替换原版玻璃贴图，相关接口见 材质说明。
 - 实现上四种轿厢继承同一个父类：`entity/AbstractCabinEntity` 承载全部运动、门联锁与乘客恢复逻辑，`CabinEntity` / `HighSpeedCabinEntity` / `ObservationCabinEntity` 只有十几行（构造时传入速度与限载人数、覆写回收物品与是否玻璃）；只有 `PowerfulCabinEntity` 例外——它额外持有货舱、动态限载、货箱碰撞与门联锁，因此比其他三个长得多，但也只覆写父类的钩子，没有复制任何运动代码。
 - 高速型**外观与普通型完全一致**（同一个渲染分支、同一套几何），因此没法"看外观认速度"——只能从到站时间察觉。
 
@@ -175,7 +180,7 @@ Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.1
 
 ## 替换模型与音效
 
-详细接口见 [docs/ASSET_INTEGRATION.md](docs/ASSET_INTEGRATION.md)。
+详细接口见 docs/ASSET_INTEGRATION.md。
 
 - 轨道模型：`assets/easyelevator/models/block/elevator_rail.json`
 - 楼层门**门框**模型（常驻）：`assets/easyelevator/models/block/landing_door_frame_*.json`（底行另有 `*_bottom` 三件，带底座与门槛）；门物品图标：同目录 `call_button.json`
@@ -197,26 +202,7 @@ Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.1
 
 ## 构建
 
-先将 `JAVA_HOME` 指向 **JDK 21**，然后在项目目录执行：
-
-```powershell
-.\gradlew.bat build
-```
-
-成品在 `build/libs/easyelevator-2.3.1+1.21.11.jar`；带 `-sources` 后缀的是源码包，不放入 mods 文件夹。
-
-完整说明见 [工程构建与打包说明书](docs/BUILD_AND_PACKAGING.md)；所有运行、精度、动画、尺寸、面板和音效参数见 [电梯参数手册](docs/PARAMETERS.md)。
-
-两种打包（先按上面把 `JAVA_HOME` 指向 JDK 21）：
-
-```powershell
-.\gradlew.bat packageRelease
-.\gradlew.bat packageProject
-```
-
-开发启动：`.\gradlew.bat runClient`。
-
-工程内**没有常驻自动化测试**：`build.gradle` 关闭了 `test` / `testClasses`，所有验收都在真实客户端/服务器里按 [人工验收清单](docs/TESTING.md) 逐项确认（需要真人进游戏）。
+使用 JDK 21，在项目目录运行 `.\gradlew.bat build`，安装包位于 `build/libs/easyelevator-2.3.4+1.21.11.jar`。开发客户端使用 `.\gradlew.bat runClient`。不要安装文件名带 `-sources` 的源码包。
 
 ## 文件组织
 
@@ -255,6 +241,6 @@ Minecraft **1.21.11** · Fabric Loader **0.19.2** · Fabric API **0.141.6+1.21.1
 | `logic/FloorIndicator` | 楼层编号：基准层 = 1 层，其上 2、3…，其下 B1、B2…（轿厢面板 / 门框 / 选站面板三处共用） |
 | `api/` | 到站和状态变化扩展事件 |
 
-游戏内验收步骤见 [docs/TESTING.md](docs/TESTING.md)。
+游戏内验收步骤见 docs/TESTING.md。
 
 接手开发请先读 [项目开发手册](docs/PROJECT_MANUAL.md)：架构分层、文件引用关系、函数调用关系、关键类与关键函数、对外接口与扩展指南。

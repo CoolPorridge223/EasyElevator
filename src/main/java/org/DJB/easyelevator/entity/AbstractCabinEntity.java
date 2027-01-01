@@ -476,7 +476,10 @@ public abstract class AbstractCabinEntity extends Entity {
      * 玩家横向就已经在内缘之外（门槛在本地 Z=1.3..1.5 格），因此不会被误判成厢内或井道内的人。
      */
     private boolean insideFootprint(Entity e) {
-        Box b = e.getBoundingBox();
+        return insideFootprint(e.getBoundingBox());
+    }
+
+    private boolean insideFootprint(Box b) {
         return b.minX >= getX()-1.31 && b.maxX <= getX()+1.31 && b.minZ >= getZ()-1.31 && b.maxZ <= getZ()+1.31;
     }
 
@@ -509,83 +512,76 @@ public abstract class AbstractCabinEntity extends Entity {
         return containsPassenger(e) && Math.abs(e.getY() - getY() - .2) < .025;
     }
 
-    /**
-     * 单刻最多会把乘客"掉穿"支撑面多少格：轿厢地板（与货箱顶面）是 {@code mixin/EntityViewMixin} 注入的
-     * <b>实体</b>碰撞，脚底恰好贴面时那一次碰撞查询会漏掉它，于是玩家本刻整段掉一格重力（实测 0.0784 格）。
-     * 这里取 0.12 留一点余量，同时远小于相邻两层支撑面的间距（地板 0.2 → 箱顶 0.6 → 上层箱顶 1.0），
-     * 因此不会把"站在地板上"的人误认成"站在箱子上"。
-     */
+    // 一次正常重力步约 0.0784 格，修复范围须小于相邻货箱顶面的高度差（0.4 格）。
     private static final double MAX_SUPPORT_SINK = .12;
+    private static final double CONTACT_EPSILON = 1.0e-7;
 
-    /**
-     * 把已经陷进<b>脚下那块支撑面</b>的乘客抬回该面（只抬不压；脚底已经在面上时什么都不做）。
-     *
-     * <p>支撑面取自 {@link #collisionBoxes()}：普通舱是地板面，重载舱还会包含已经长出来的货箱顶面
-     * （见 {@code PowerfulCabinEntity#collisionBoxesStatic()}），因此"站在箱顶"与"站在地板"走同一套复位逻辑。
-     *
-     * <p><b>为什么需要这一手</b>：支撑面是 {@code mixin/EntityViewMixin} 注入的<b>实体</b>碰撞，而
-     * "脚底恰好贴面"时 {@link Box#intersects(Box)} 的严格不等号会让那一次碰撞查询查不到这块面，于是玩家本刻
-     * 整段掉一格重力（实测 0.0784 格，约 8% 的刻发生一次）。本线上它只表现为"偶尔陷进去一点、下一刻被顶回来"
-     * 的一帧抖动（服务端的"是否撞进新碰撞"判定在本线只看方块碰撞，不会因此发传送），但抖动本身是缺陷：
-     * 26.3 线里同一处会被放大成"静默传送 → 轿厢被自己的闸门按成 BLOCKED"，所以三条线一起修掉。
-     *
-     * <p>判据用 {@link #containsRiderLoosely}（宽版本）而不是 {@link #containsPassenger}：人已经陷进去时
-     * 严格判据（下限 0.14 格）会判 false，宽判据仍能把人认出来并复位。
-     *
-     * @param e 候选乘客
-     * @return 真的把对方抬起来了时 true（已经站在支撑面上、或不在厢内时 false）
-     */
+    /** 只考虑脚下的地板与已有货箱。墙、门、顶板以及脚印外的箱子都不是站立面。 */
+    private double supportBelow(Box feet, double limit) {
+        double floor = getY() + .2;
+        if (floor > limit || !insideFootprint(feet)) return Double.NaN;
+        if (this instanceof PowerfulCabinEntity cargo) {
+            for (int i = 0; i < cargo.cargoCrates(); i++) {
+                Box crate = cargo.cargoBox(i);
+                if (crate.maxY > floor && crate.maxY <= limit
+                        && feet.maxX > crate.minX && feet.minX < crate.maxX
+                        && feet.maxZ > crate.minZ && feet.minZ < crate.maxZ) floor = crate.maxY;
+            }
+        }
+        return floor;
+    }
+
+    /** 优化模组跳过实体碰撞时，仍让原版 move 自己处理着地、摩擦和速度。只缩短向下的位移。 */
+    public double clipDescent(Entity e, double dy) {
+        if (dy >= 0 || !containsPassenger(e)) return dy;
+        double surface = supportBelow(e.getBoundingBox(), e.getY() + CONTACT_EPSILON);
+        if (surface > e.getY() + dy) return Math.min(0, surface - e.getY());
+        return dy;
+    }
+
+    /** 先把相对移动换算到本刻，再以目标脚印核对支撑面。跳跃、走下箱子和离厢均保留原始高度。 */
+    public double supportedY(Entity e, double x, double y, double z) {
+        Box feet = e.getBoundingBox();
+        if (x != e.getX() || z != e.getZ()) feet = feet.offset(x - e.getX(), 0, z - e.getZ());
+        double surface = supportBelow(feet, y + MAX_SUPPORT_SINK);
+        return surface >= y - CONTACT_EPSILON ? surface : y;
+    }
+
+    /** 仅恢复轻微陷入的乘客。同步着地状态和向下速度，避免下一刻以空中摩擦继续累积重力。 */
     public boolean liftRiderToSupport(Entity e) {
-        if (!containsRiderLoosely(e)) return false;
-        double surface = supportSurfaceUnder(e);
-        if (Double.isNaN(surface) || surface <= e.getY()) return false;
-        e.setPosition(e.getX(), surface, e.getZ());
+        if (!e.isAlive() || !containsRiderLoosely(e) || awaitingTeleport(e)) return false;
+        double surface = supportedY(e, e.getX(), e.getY(), e.getZ());
+        if (surface <= e.getY()) return false;
+        double correction = surface - e.getY();
+        carryPassenger(e, correction);
+        // 仅有舍入误差时，保持原版用于下一刻检测落地的微小向下速度。
+        if (correction <= CONTACT_EPSILON) return true;
+        var velocity = e.getVelocity();
+        if (velocity.y <= 0) {
+            if (velocity.y < 0) e.setVelocity(velocity.multiply(1, 0, 1));
+            e.setOnGround(true);
+        }
         return true;
     }
 
-    /**
-     * 乘客脚下最高的那块轿厢碰撞面（世界 Y）；没有面落在脚下、或脚底没有陷进去时返回 {@code NaN}。
-     *
-     * <p>"脚下"三条判据缺一不可：<b>水平投影确实相交</b>（站在箱子旁边不算站在箱子上）、
-     * <b>面就在脚底附近</b>（{@code ≤ 脚底 + MAX_SUPPORT_SINK}，因此头顶、侧壁、门扇都不会被当成支撑面）、
-     * <b>面高于脚底</b>（脚底已经陷进去了才需要复位）。取其中最高的那一块，于是"地板 + 叠了两层的货箱"
-     * 自然给出人正踩着的那一层。
-     *
-     * @param e 候选乘客
-     * @return 支撑面世界 Y；无支撑面时为 {@code NaN}
-     */
-    private double supportSurfaceUnder(Entity e) {
-        Box feet = e.getBoundingBox();
-        double limit = e.getY() + MAX_SUPPORT_SINK;
-        double best = Double.NaN;
-        for (Box part : collisionBoxes()) {
-            if (part.maxY <= e.getY() || part.maxY > limit) continue;
-            if (feet.maxX <= part.minX || feet.minX >= part.maxX) continue;
-            if (feet.maxZ <= part.minZ || feet.minZ >= part.maxZ) continue;
-            if (Double.isNaN(best) || part.maxY > best) best = part.maxY;
-        }
-        return best;
-    }
-
-    /**
-     * 乘客判据的<b>宽版本</b>：只要求"人在轿厢脚印内、高度落在『地板以下 0.5 格 ~ 净高』之间"。
-     *
-     * <p>与 {@link #containsPassenger} 的分工：后者下限 0.14 格，是"身份/权限"判据——随厢平移、障碍豁免、
-     * 乘客名册与网络校验都用它，写宽了等于放宽权限；本判据<b>只用于把陷进支撑面的乘客抬回来</b>，
-     * 因此下限放到地板以下 0.5 格（再多就说明人其实在井道里，不该动他）。
-     *
-     * @param e 待判定实体
-     * @return 位于脚印内且脚部高度落在 [-0.5, 2.7) 格时为 true
-     */
+    /** 仅供修复一次重力步的下沉使用，不能据此获得选站、随厢或免检权限。 */
     public boolean containsRiderLoosely(Entity e) {
         return !e.isSpectator() && !e.hasVehicle() && insideFootprint(e)
-                && e.getY() >= getY() - .5 && e.getY() < getY() + 2.7;
+                && e.getY() >= getY() + .2 - MAX_SUPPORT_SINK && e.getY() < getY() + 2.7;
     }
 
-    /** Translate the platform frame without teleport acknowledgements or changing input velocity. */
+    private static PlatformMovement movement(Entity rider) {
+        return rider instanceof ServerPlayerEntity p && p.networkHandler instanceof PlatformMovement pm ? pm : null;
+    }
+
+    private static boolean awaitingTeleport(Entity rider) {
+        PlatformMovement connection = movement(rider);
+        return connection != null && !connection.easyelevator$canCarry();
+    }
+
+    /** 平移乘客及原版移动校验基准。传送确认前不能改写位置。 */
     public static void carryPassenger(Entity rider, double dy) {
-        PlatformMovement connection = rider instanceof ServerPlayerEntity p && p.networkHandler != null
-                ? (PlatformMovement) p.networkHandler : null;
+        PlatformMovement connection = movement(rider);
         if (connection != null && !connection.easyelevator$canCarry()) return;
         rider.setPosition(rider.getX(), rider.getY() + dy, rider.getZ());
         if (connection != null) connection.easyelevator$carried(dy);
@@ -595,8 +591,10 @@ public abstract class AbstractCabinEntity extends Entity {
     /** Maintain persistence separately from normal walking. Only loaded/offline riders may be recovered. */
     private boolean tickPassengers() {
         Set<UUID> inside = new HashSet<>();
-        for (Entity e : getEntityWorld().getOtherEntities(this, getBoundingBox(), this::containsPassenger)) {
-            if (e instanceof PlayerEntity p) {
+        for (Entity e : getEntityWorld().getOtherEntities(this, getBoundingBox(), e -> e instanceof PlayerEntity)) {
+            // 先在旧地板上恢复轻微下沉，再建名册、计算载重并扫描障碍，三处使用相同的严格判据。
+            liftRiderToSupport(e);
+            if (e instanceof PlayerEntity p && containsPassenger(p)) {
                 inside.add(p.getUuid());
                 recoveringPassengers.remove(p.getUuid());
                 passengers.put(p.getUuid(), p.getEntityPos().subtract(getEntityPos()));
@@ -622,10 +620,6 @@ public abstract class AbstractCabinEntity extends Entity {
                 passengers.remove(uuid);
                 recoveringPassengers.remove(uuid);
             }
-        }
-        for (UUID uuid : inside) {
-            if (getEntityWorld().getPlayerByUuid(uuid) instanceof ServerPlayerEntity p && p.networkHandler != null
-                    && !((PlatformMovement) p.networkHandler).easyelevator$canCarry()) return true;
         }
         if (passengers.keySet().stream().allMatch(inside::contains)) {
             passengerWaitTicks = 0;
@@ -908,6 +902,7 @@ public abstract class AbstractCabinEntity extends Entity {
         // 数的是"这一刻站在厢内的玩家"（containsPassenger），与上面维护的乘客名册不是一回事：
         // 名册保留掉线的人，超载只看此刻车里的人。
         List<Entity> riders = getEntityWorld().getOtherEntities(AbstractCabinEntity.this, getBoundingBox(), AbstractCabinEntity.this::containsPassenger);
+        final boolean teleportPending = riders.stream().anyMatch(AbstractCabinEntity::awaitingTeleport);
         int ridersInCabin = 0;
         for (Entity e : riders)
             if (e instanceof PlayerEntity) ridersInCabin++;
@@ -930,6 +925,9 @@ public abstract class AbstractCabinEntity extends Entity {
                 return LandingDoorBlock.isRoot(s) && LandingDoorBlock.complete(getEntityWorld(),p)
                         && LandingDoorBlock.railPos(s, p).equals(new BlockPos(railX, stop.y(), railZ)); // 门必须仍属于本线路且高度一致：防止同高度被换成别的轨道/朝向的门后误停
             }
+            @Override
+            public boolean awaitingTeleport() { return teleportPending; }
+
             /**
              * 从 from 移动到 to 是否被允许：断轨、朝向改变、目标失效、井道有方块或实体障碍都返回 false。
              *
@@ -1054,7 +1052,11 @@ public abstract class AbstractCabinEntity extends Entity {
             setPosition(getX(), nextY, getZ());
 
             // Include the final arrival step even when the controller already switched to OPENING.
-            for (Entity rider : riders) carryPassenger(rider, dy);
+            for (Entity rider : riders) {
+                carryPassenger(rider, dy);
+                // 两次浮点加法的顺序可能相差一个 ULP，下一次碰撞前消除负误差。
+                liftRiderToSupport(rider);
+            }
         }
         motionHistory.record(getEntityWorld().getTime(), getY());
         dataTracker.set(PHASE, controller.phase().ordinal()); dataTracker.set(DOOR, controller.door()); // 写回同步字段：客户端据此渲染局部 Phase 表现（门动画、载客指示）

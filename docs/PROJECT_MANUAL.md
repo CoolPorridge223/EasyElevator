@@ -1,6 +1,15 @@
 # EasyElevator 项目开发手册
 
-> 适用模组版本 **2.3.1+1.21.11** ｜ Minecraft **1.21.11** ｜ Fabric Loader **0.19.2** ｜ Fabric API **0.141.6+1.21.11** ｜ Java **21**
+## 2.3.4 乘客支撑和同步
+
+1. 轿厢外壳仍通过世界实体碰撞查询提供。Lithium 的兼容选项为 `mixin.entity.collisions.movement` 和 `mixin.entity.collisions.intersection`。`PlayerDescentMixin` 只检查碰撞计算后仍然向下移动的玩家，按脚印和支撑面缩短下降距离，让原版处理着地和摩擦。
+2. `AbstractCabinEntity.liftRiderToSupport` 在建乘客名册之前处理轻微下沉，最高只修正 0.12 格。地板和实际存在的货箱顶面可以提供支撑。跳跃、离厢、旁观、骑乘和不在内部的井道实体仍按原有规则处理。
+3. 客户端先在旧地板判定乘客，再提交新高度，发包前再次核对。原版传送若已将玩家放在新地板上，就跳过这次重复平移。`RiderMove` 只用有效的近期样本换算目标高度，之后仍走原版移动校验。
+4. 等待原版传送确认期间冻结运动进度。真正受阻后保持停车，路径恢复才重新起步。存档格式、方块和实体注册 ID 保持不变。
+
+复测时先试静止站立、横移、跳跃和高速往返，再试上下两层货箱、贴墙站立与中途位置校正。向井道放入石块或悬空盔甲架，确认轿厢停止且高度保持不变，清障后能继续到站。分别在纯净加载器环境和启用 Lithium 时执行。
+
+> 2.3.4，Minecraft **1.21.11**，Fabric Loader **0.19.2**，Fabric API **0.141.6+1.21.11**，Java **21**。
 >
 > 本文是**接手者/贡献者**的架构与接口手册：讲清「代码怎么分层、谁调用谁、每个关键函数做什么、参数在哪里改、对外接口是什么」。
 > 运行参数的逐项数值、构建打包、游戏内验收步骤与模型音效替换步骤分别见文末的姊妹文档，本文不再重复抄录。
@@ -112,11 +121,11 @@ EasyElevator/
 | 你想知道 | 看这里 |
 | --- | --- |
 | 架构、调用关系、类职责、对外接口、扩展入口 | **本文** |
-| 某个常量的确切数值、单位、联动关系 | [PARAMETERS.md](PARAMETERS.md) |
-| 重载轿厢怎么装卸货、货量与限载的换算、货箱与联机 | [CARGO.md](CARGO.md) |
-| 怎么在游戏里验收 | [TESTING.md](TESTING.md) |
-| 换模型/贴图/音效、门动画接口 | [ASSET_INTEGRATION.md](ASSET_INTEGRATION.md) |
-| 怎么构建、打包发布版/工程包、IDEA 设置 | [BUILD_AND_PACKAGING.md](BUILD_AND_PACKAGING.md) |
+| 某个常量的确切数值、单位、联动关系 | PARAMETERS.md |
+| 重载轿厢怎么装卸货、货量与限载的换算、货箱与联机 | CARGO.md |
+| 怎么在游戏里验收 | TESTING.md |
+| 换模型/贴图/音效、门动画接口 | ASSET_INTEGRATION.md |
+| 怎么构建、打包发布版/工程包、IDEA 设置 | BUILD_AND_PACKAGING.md |
 | 玩家怎么用、搭建设置步骤 | [README.md](../README.md) |
 
 ---
@@ -366,7 +375,7 @@ LandingDoorBlockEntity.openProgress(t) ──► 楼层门门扇几何
 原先的回归测试源集 `src/gametest/`（37 个 `@GameTest`——12 乘客 + 15 厅呼 + 10 货舱，外加 2 个客户端冒烟测试，以及不依赖 MC、可直接 `java` 运行的
 `HallCallRegression` 断言体）与它的运行脚本已在清理中整体移除；需要时可在 git 标签 `EasyElevator_v2.3.0` 处取回。
 
-日常验收一律按 [TESTING.md](TESTING.md) 的人工清单进游戏逐项确认；改调度、改门时序、改货舱常量之后尤其要完整走一遍。
+日常验收一律按 TESTING.md 的人工清单进游戏逐项确认；改调度、改门时序、改货舱常量之后尤其要完整走一遍。
 
 ### 3.3 可脱离 Minecraft 的「叶子」类
 
@@ -401,7 +410,7 @@ LandingDoorBlockEntity.openProgress(t) ──► 楼层门门扇几何
 | [data/easyelevator/loot_table/blocks/*.json](../src/main/resources/data/easyelevator/loot_table/blocks/) | 轨道与门掉落 | 原版掉落 |
 | [data/minecraft/tags/block/mineable/pickaxe.json](../src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json) | 镐可挖 | 原版工具标签 |
 
-**注意**：楼层门的**门扇**不是方块模型，而是由 `LandingDoorRenderer`（方块实体渲染器）绘制；方块模型只负责常驻**门框**。这是理解「换门模型」时最容易踩的坑，详见 [ASSET_INTEGRATION.md](ASSET_INTEGRATION.md)。
+**注意**：楼层门的**门扇**不是方块模型，而是由 `LandingDoorRenderer`（方块实体渲染器）绘制；方块模型只负责常驻**门框**。这是理解「换门模型」时最容易踩的坑，详见 ASSET_INTEGRATION.md。
 
 ---
 
@@ -1130,7 +1139,7 @@ ElevatorEvents.PHASE_CHANGED.register((cabin, before, after) -> {
 
 | 想替换 | 改哪里 | 详见 |
 | --- | --- | --- |
-| 轨道模型 | `assets/easyelevator/models/block/elevator_rail.json` + `ElevatorRailBlock.getOutlineShape`（轮廓必须覆盖模型可见范围，右键才点得到） | [ASSET_INTEGRATION.md](ASSET_INTEGRATION.md) |
+| 轨道模型 | `assets/easyelevator/models/block/elevator_rail.json` + `ElevatorRailBlock.getOutlineShape`（轮廓必须覆盖模型可见范围，右键才点得到） | ASSET_INTEGRATION.md |
 | 楼层门**门框**（常驻） | `assets/easyelevator/models/block/landing_door_frame_*.json`（底行 `*_bottom`）+ `blockstates/call_button.json` （原先由已移除的 `tools/generate_data.py` 的 `FRAME_MODELS` 列表生成） | 同上 |
 | 楼层门**门扇**（可动） | `LandingDoorRenderer` + `LandingDoorGeometry`（几何与碰撞同源） | 同上 |
 | 轿厢模型（三种外观） | `CabinRenderer`：`drawStandardShell`（普通/高速/重载共用外壳） / `drawObservationShell` / `drawDoorway` / `drawLeaves` / `drawObservationGlass` + 内饰表 `STANDARD_PARTS` / `POWERFUL_PARTS` / `OBSERVATION_PARTS` + 重载舱铭牌红字 `drawCapacityPlate` | 同上 |
@@ -1156,7 +1165,7 @@ ElevatorEvents.PHASE_CHANGED.register((cabin, before, after) -> {
 
 ## 7. 参数介绍
 
-> 完整逐项数值、单位与联动说明以 [PARAMETERS.md](PARAMETERS.md) 为准；本节只列**改代码时必须知道的核心参数与耦合关系**。
+> 完整逐项数值、单位与联动说明以 PARAMETERS.md 为准；本节只列**改代码时必须知道的核心参数与耦合关系**。
 
 ### 7.1 核心常量（`logic/ElevatorParameters`）
 
@@ -1265,7 +1274,7 @@ ElevatorEvents.PHASE_CHANGED.register((cabin, before, after) -> {
 
 ## 9. 构建与运行
 
-完整说明见 [BUILD_AND_PACKAGING.md](BUILD_AND_PACKAGING.md) 与 [TESTING.md](TESTING.md)；速查：
+完整说明见 BUILD_AND_PACKAGING.md 与 TESTING.md；速查：
 
 | 目的 | 命令 |
 | --- | --- |
@@ -1275,7 +1284,7 @@ ElevatorEvents.PHASE_CHANGED.register((cabin, before, after) -> {
 | 离线数据生成 | `.\gradlew.bat runDatagen`（当前无 provider，不产出文件） |
 
 **验收方式：** 工程内没有 `src/test`，也没有常驻自动化测试；`test` / `testClasses` 任务在 `build.gradle` 里被 `enabled = false` 关闭，
-因此 `.\gradlew.bat build` 只编译与打包。改完代码后按 [TESTING.md](TESTING.md) 的人工清单进游戏逐项确认——
+因此 `.\gradlew.bat build` 只编译与打包。改完代码后按 TESTING.md 的人工清单进游戏逐项确认——
 重点是乘坐手感、到站对齐、门联锁与防夹、多人同时乘坐、以及装卸货物时的门联锁，详见 3.2。
 
 ---
@@ -1302,9 +1311,9 @@ ElevatorEvents.PHASE_CHANGED.register((cabin, before, after) -> {
 
 ### 10.4 换模型 / 贴图 / 音效
 
-见 [ASSET_INTEGRATION.md](ASSET_INTEGRATION.md)。要点：门框走方块模型，门扇走方块实体渲染器；轿厢是硬编码的几何数据表（`BoxMesh` + `CabinRenderer` 的三张 PARTS 表），换模型即改那三张表或换 `CabinRenderer`。
+见 ASSET_INTEGRATION.md。要点：门框走方块模型，门扇走方块实体渲染器；轿厢是硬编码的几何数据表（`BoxMesh` + `CabinRenderer` 的三张 PARTS 表），换模型即改那三张表或换 `CabinRenderer`。
 
-**模型与贴图现在都是工程内的成品文件，直接编辑即可**：模型 JSON、贴图 PNG 与方块状态在 `src/main/resources/assets/easyelevator/`，语言、配方、掉落表与音效钩子在 `src/main/resources/data/` 与 `assets/easyelevator/sounds.json`。原先的生成脚本（`tools/generate_art.py` / `tools/generate_data.py`）已在清理中移除，需要时从 git 标签 `EasyElevator_v2.3.0` 取回。**模组列表图标 `assets/easyelevator/icon.png`** 一直是手工准备的 1254×1254 图（详见 [ASSET_INTEGRATION.md](ASSET_INTEGRATION.md) 第 1 节）。
+**模型与贴图现在都是工程内的成品文件，直接编辑即可**：模型 JSON、贴图 PNG 与方块状态在 `src/main/resources/assets/easyelevator/`，语言、配方、掉落表与音效钩子在 `src/main/resources/data/` 与 `assets/easyelevator/sounds.json`。原先的生成脚本（`tools/generate_art.py` / `tools/generate_data.py`）已在清理中移除，需要时从 git 标签 `EasyElevator_v2.3.0` 取回。**模组列表图标 `assets/easyelevator/icon.png`** 一直是手工准备的 1254×1254 图（详见 ASSET_INTEGRATION.md 第 1 节）。
 
 ### 10.5 改调度策略
 
