@@ -293,7 +293,8 @@ public final class BoxMesh {
      */
     private static void quad(MatrixStack m,VertexConsumer v,int light,int color,float nx,float ny,float nz,float[] p,float[] uv) {
         float u0=uv[0],v0=uv[1],u1=uv[2],v1=uv[3];
+        // 1.20.5 和 1.20.6 必须逐顶点提交，省略 next() 会导致外壳、内饰和门扇全部不可见。
         for(int i=0;i<4;i++) v.vertex(m.peek(),p[i*3],p[i*3+1],p[i*3+2]).color(color)
-                .texture(i==1||i==2?u1:u0,i>=2?v0:v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(m.peek(),nx,ny,nz);
+                .texture(i==1||i==2?u1:u0,i>=2?v0:v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(m.peek(),nx,ny,nz).next();
     }
 }
