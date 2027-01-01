@@ -1,5 +1,12 @@
 # 版本线与发布流程
 
+## 2.3.4 发布说明
+
+主分支对应 Fabric 1.21.1。其他 Fabric 版本位于 `mc/<MC 版本>/fabric`，同一批修复以各自的 Minecraft 版本编译。
+本次发布在主分支标签 `EasyElevator_v2.3.4` 下集中提供各版本的安装包。每个文件名都包含确切的游戏版本，配套源码以发布说明中的提交链接为准。Forge 1.20.1 同时发布到独立的 [Forge 仓库](https://github.com/CoolPorridge223/EasyElevator_Forge)。
+
+## 历史流程（2.3.0 双版本时期）
+
 EasyElevator 同时维护两条 Minecraft 版本线：用**分支**隔离源码，用**标签与产物名**隔离发布。
 本文只讲流程；代码层面的逐项差异见 1.20.1 线（`mc/1.20.1/fabric`）分支里那本构建说明书的第 9 节。
 
