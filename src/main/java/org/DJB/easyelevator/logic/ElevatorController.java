@@ -128,6 +128,10 @@ public final class ElevatorController {
          * @return true 表示允许移动这一步；false 会让状态机转入 BLOCKED 而不是硬闯
          */
         boolean canMove(double from, double to);
+
+        /** 原版传送正在等待确认，此时只冻结运动曲线，不能把网络等待登记为井道故障。 */
+        default boolean awaitingTeleport() { return false; }
+
         /**
          * 轿厢门口是否有活体（防夹判定）。
          *
@@ -648,9 +652,11 @@ public final class ElevatorController {
                 // MOVING 与 BLOCKED 共用运行逻辑：BLOCKED 只是暂停，条件恢复后继续原行程。
                 // 故障脱困期间（乘客开门走出被困的轿厢）不派发新行程：门一开就"继续任务"会违反
                 // "门未完全关闭不得移动"。等门关回去之后这里自然会重新选站、继续原计划。
-                if (door > 0) break;
+                if (door > 0 || env.awaitingTeleport()) break;
                 if (target == null) target = select(y);
                 if (target == null) break;
+                // 受阻后不能每刻用接近零的起步速度反复试探，否则会在碰撞容差内抖动、反复切换相位。
+                if (phase == Phase.BLOCKED && !canResume) break;
                 // 顺路改道：同向送客/接客可插停；纯反向接客可延长到最远端，再掉头顺路接人。
                 retarget(y);
                 // 规划 S 形曲线：目的站变了（开始、改道、读档恢复）就从"当前位置 + 当前速度/加速度"
