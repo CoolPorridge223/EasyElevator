@@ -6,14 +6,16 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -70,7 +72,8 @@ import java.util.UUID;
  *   <li>门未完全关闭（DOOR 未降到 0）不得移动；楼层门联锁由 {@link LandingDoorBlock#refresh}
  *       依据本实体 Y（误差 &lt;= {@link ElevatorParameters#POSITION_EPSILON} 格）与门进度决定。</li>
  *   <li>位置用绝对 double，经 {@code MotionFrame} 包同步，绕过原版相对位置包的定点量化。</li>
- *   <li>碰撞体不是实体包围盒：{@link #isCollidable()} 返回 false，空心外壳由 EntityViewMixin 注入
+ *   <li>碰撞体不是实体包围盒：原版"其它实体能否与本实体碰撞"（1.21 之后是 {@code Entity#isCollidable(Entity)}）
+ *       默认就返回 false，本类不再覆写；空心外壳由 EntityViewMixin 注入
  *       {@link #collisionBoxes()}，否则实心包围盒会把乘客挡在轿厢外。</li>
  *   <li>BLOCKED 表示受阻暂停（断轨、朝向不一致、井道有方块或实体障碍、区块未加载、目的站门被拆），
  *       不是失败；条件恢复后继续原行程。</li>
@@ -194,24 +197,13 @@ public abstract class AbstractCabinEntity extends Entity {
     public void useClientMotion() { clientMotionControlled = true; }
 
     /**
-     * 接管原版位置包对本厢的定位：收到过自定义绝对高度样本之后再让原版追踪包单独搬动轿厢，
-     * 两套坐标就会互相打架（地板与乘客各走各的、来回抖动）。
+     * @return 本厢是否已经接管客户端定位（收到过自定义绝对高度样本）。
      *
-     * <p>只在客户端、且已经收到过样本时拦截；服务端与"还没收到过样本"的客户端仍走父类实现，
-     * 因此实体刚载入的那几刻不会失去定位。
-     *
-     * @param x 原版追踪包给出的 X（单位：格）
-     * @param y 原版追踪包给出的 Y（单位：格）
-     * @param z 原版追踪包给出的 Z（单位：格）
-     * @param yaw 原版追踪包给出的偏航角（单位：度）
-     * @param pitch 原版追踪包给出的俯仰角（单位：度）
-     * @param steps 原版要求的插值步数（单位：刻）
+     * <p>1.21 之后原版把 {@code updateTrackedPositionAndAngles} 改成了 {@code final}，本类<b>不能再覆写</b>它来
+     * 拦下原版追踪包；改为由 {@code mixin/TrackedPositionMixin} 在方法入口检查本访问器并取消这次更新，
+     * 语义与旧版覆写完全一致（仅在客户端、且已经收到过样本时拦截）。
      */
-    @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int steps) {
-        if (!getWorld().isClient || !clientMotionControlled)
-            super.updateTrackedPositionAndAngles(x, y, z, yaw, pitch, steps);
-    }
+    public boolean clientMotionControlled() { return clientMotionControlled; }
 
     /** 读档后等待名册乘客归位的剩余刻数（刻）；0 = 本刻无需等待（名册已齐或等待窗口已用尽）。 */
     private int passengerWaitTicks;
@@ -314,7 +306,7 @@ public abstract class AbstractCabinEntity extends Entity {
      */
     @Override
     protected void initDataTracker(DataTracker.Builder b) {
-        b.add(PHASE, 0); b.add(DOOR, 1f); b.add(FACING, Direction.NORTH.getId()); b.add(TARGET_Y, Integer.MIN_VALUE);
+        b.add(PHASE, 0); b.add(DOOR, 1f); b.add(FACING, Direction.NORTH.getIndex()); b.add(TARGET_Y, Integer.MIN_VALUE);
         b.add(FLOOR, 0); // 楼层号在第 0 刻由 updateFloorNumber 算出，默认 0 表示"还不知道"
     }
 
@@ -328,7 +320,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * 由 {@link ElevatorLine} 与 {@link #requestStop(BlockPos)} 在使用时校验。
      */
     public void initialize(BlockPos rail, Direction facing) {
-        railX = rail.getX(); railZ = rail.getZ(); dataTracker.set(FACING, facing.getId());
+        railX = rail.getX(); railZ = rail.getZ(); dataTracker.set(FACING, facing.getIndex());
         // 轿厢中心 = 轨道中心 + 朝向前方 2 格；底部 Y 与轨道同高，也就是与站点 Y 对齐
         setPosition(railX + .5 + facing.getOffsetX()*2, rail.getY(), railZ + .5 + facing.getOffsetZ()*2);
         floorDirectionY = getY(); // 楼层显示的方向基准：刚落成时视为静止，第一次刷新按"上行规则"取所在层
@@ -342,7 +334,7 @@ public abstract class AbstractCabinEntity extends Entity {
     public int railZ() { return railZ; }
 
     /** @return 轨道（= 轿厢门）朝向；读同步字段，因此客户端也能得到与服务端一致的朝向 */
-    public Direction facing() { return Direction.byId(dataTracker.get(FACING)); }
+    public Direction facing() { return Direction.byIndex(dataTracker.get(FACING)); }
     /** @return 当前状态机 Phase；读同步字段，客户端只能用这个值做表现，不能据此驱动运动 */
     public ElevatorController.Phase phase() { return ElevatorController.Phase.values()[dataTracker.get(PHASE)]; }
 
@@ -648,7 +640,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * 井道深处，也可能轿厢已经走到很远的高度（例如掉线期间行程照常走完）。
      */
     private PlayerEntity findLostPassenger(UUID uuid) {
-        Box column = new Box(getX()-2, getWorld().getBottomY(), getZ()-2, getX()+2, (getWorld().getTopYInclusive() + 1), getZ()+2);
+        Box column = new Box(getX()-2, getWorld().getBottomY(), getZ()-2, getX()+2, getWorld().getTopYInclusive(), getZ()+2);
         var found = getWorld().getEntitiesByClass(PlayerEntity.class, column,
                 e -> uuid.equals(e.getUuid()) && !e.isSpectator() && !e.hasVehicle() && insideFootprint(e));
         return found.isEmpty() ? null : found.get(0);
@@ -674,8 +666,12 @@ public abstract class AbstractCabinEntity extends Entity {
         double y = getY()+MathHelper.clamp(Double.isFinite(offset.y) ? offset.y : .2,.2,maxFeet);
         double z = getZ()+MathHelper.clamp(Double.isFinite(offset.z) ? offset.z : 0,-margin,margin);
         if (p instanceof ServerPlayerEntity sp && sp.networkHandler != null)
-            sp.networkHandler.requestTeleport(new net.minecraft.entity.player.PlayerPosition(new Vec3d(x, y, z), Vec3d.ZERO, 0, 0),
-                    java.util.EnumSet.of(PositionFlag.X_ROT, PositionFlag.Y_ROT)); // 相对旋转增量为零，保留视角
+            // 1.21 之后原版把 requestTeleport 的参数换成了 EntityPosition + 标志集合：
+            // 位置用绝对坐标、两个旋转增量给 0 并在标志里声明"旋转是相对的"，等价于旧版的
+            // requestTeleport(x, y, z, 0, 0, {X_ROT, Y_ROT})——即保留玩家当前视角。
+            sp.networkHandler.requestTeleport(
+                    new net.minecraft.entity.player.PlayerPosition(new Vec3d(x, y, z), Vec3d.ZERO, 0, 0),
+                    java.util.EnumSet.of(PositionFlag.X_ROT, PositionFlag.Y_ROT));
         else p.setPosition(x, y, z);
         p.fallDistance = 0; // 清零下落距离：掉队期间累积的下落高度不能在归位瞬间结算成摔落伤害
         p.setVelocity(p.getVelocity().multiply(1, 0, 1)); // 抹掉纵向速度，避免归位后仍带着下落速度
@@ -748,7 +744,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * @return 指令被接受时 true；既没有停稳在站点上、也不处于故障、线路上又有站点时 false（调用方据此提示玩家）
      */
     public boolean doorCommand(boolean open) {
-        if (getWorld().isClient) return false; // 指令只在服务端执行，客户端点击后会收到服务端下发的面板刷新
+        if (getWorld().isClient()) return false; // 指令只在服务端执行，客户端点击后会收到服务端下发的面板刷新
         if (open) {
             // 车体是否精确停在某个完整站点上：站点高度是整数、到站时会精确吸附到该值，
             // 因此这里的 1e-7 判定等价于"就在这一层"。线路扫不到（轨道被拆/区块未加载）时不算停在站点。
@@ -774,15 +770,25 @@ public abstract class AbstractCabinEntity extends Entity {
     @Override
     public boolean canHit() { return true; }
 
-    /** 轿厢仅通过回收交互拆除。 */
+    /**
+     * 轿厢不可被伤害：任何来源、任何伤害都在这里被吃掉，不影响位置、状态机与货物。
+     *
+     * <p>为什么必须显式实现：1.21.1 的 {@code Entity.damage} 是一个有默认实现的普通方法（其默认实现无论
+     * 是否无敌都返回 false，也就是"打不动"），1.21 之后原版把它改成了抽象方法，每个实体都得自己表态。
+     * 这里返回 false 与旧版继承来的行为完全等价；轿厢的拆解只走潜行右键回收那一条路
+     * （见 {@link #interact}），不提供任何伤害途径。
+     *
+     * @param world 服务端世界
+     * @param source 伤害来源（未使用：所有来源一律免疫）
+     * @param amount 伤害量（未使用）
+     * @return 恒为 false，表示本次伤害没有产生任何效果
+     */
     @Override
-    public boolean damage(net.minecraft.server.world.ServerWorld world, net.minecraft.entity.damage.DamageSource source, float amount) {
-        return false;
-    }
+    public boolean damage(ServerWorld world, DamageSource source, float amount) { return false; }
 
-    /** @return 恒为 false：空心外壳碰撞由 EntityViewMixin 注入 {@link #collisionBoxes()}，实心包围盒会把乘客挡在轿厢外 */
-    @Override
-    public boolean isCollidable() { return false; } // Hollow collision supplied by EntityViewMixin.
+    // 空心外壳碰撞由 EntityViewMixin 注入 collisionBoxes()；1.21 之后原版把"其它实体能否与本实体碰撞"
+    // 从无参的 isCollidable() 改成了 isCollidable(Entity other)，而默认实现本来就返回 false，
+    // 因此这里不再需要覆写——保留这条注释是为了记住"轿厢外壳不参与实体碰撞"这条约束来自原版默认值。
 
     /** @return 恒为 false：禁止被玩家或活塞推动，否则位置会脱离状态机控制而破坏到站精度与门联锁 */
     @Override
@@ -845,13 +851,15 @@ public abstract class AbstractCabinEntity extends Entity {
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
         if (hand != Hand.MAIN_HAND) return ActionResult.PASS;
-        if (getWorld().isClient) return ActionResult.PASS; // 客户端不判定，一律放行：真正是否消费由服务端回包决定
+        if (getWorld().isClient()) return ActionResult.PASS; // 客户端不判定，一律放行：真正是否消费由服务端回包决定
 
         // 回收：潜行 + 主手空 + 厢内没有任何乘客。这里不看相位、不看门进度（运行中同样允许），
         // 也不要在这里加"正在运行就拒绝"之类的守卫——见方法注释里的说明。
         if (player.isSneaking() && player.getStackInHand(hand).isEmpty()
                 && getWorld().getOtherEntities(this, getBoundingBox(), this::containsPassenger).isEmpty()) {
-            if (!player.isCreative() && getWorld() instanceof net.minecraft.server.world.ServerWorld server) dropItem(server, cabinItem()); // 掉回本型号物品：高速车回收成高速车，观光车回收成观光车
+            // 1.21 之后 dropItem 需要显式传入服务端世界；这里已经在服务端分支里（上面已排除客户端），
+            // 因此直接转成 ServerWorld。掉回本型号物品：高速车回收成高速车，观光车回收成观光车。
+            if (!player.isCreative() && getWorld() instanceof ServerWorld server) dropItem(server, cabinItem());
             discard();
             return ActionResult.SUCCESS;
         }
@@ -879,7 +887,7 @@ public abstract class AbstractCabinEntity extends Entity {
     public void tick() {
         previousDoor = dataTracker.get(DOOR); // 先把当刻门进度留作下一刻的插值起点
         super.tick();
-        if (getWorld().isClient) return; // 客户端不跑状态机，只消费 DataTracker 与 motion_frame 包
+        if (getWorld().isClient()) return; // 客户端不跑状态机，只消费 DataTracker 与 motion_frame 包
         var before = controller.phase(); // 记下旧 Phase，用于本刻末尾判断是否需要播放开关门音效与触发事件
         final ElevatorLine currentLine = line();
         final boolean unique = currentLine != null && currentLine.facing() == facing() && currentLine.cabins(getWorld()).size() == 1; // 线路存在、朝向一致、且恰好一个轿厢，才允许运动
@@ -1105,7 +1113,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * @param stationY 刚到达的站点高度（格），由状态机在到站回调里给出
      */
     private void arrivalChime(int stationY) {
-        if (getWorld().isClient) return; // 只由服务端权威播放：客户端各播一次会变成双重回声
+        if (getWorld().isClient()) return; // 只由服务端权威播放：客户端各播一次会变成双重回声
         LandingDoorBlockEntity door = dockedDoorAt(stationY);
         if (door == null) return;
         SoundEvent event = door.arrivalEvent(); // 该门没开提示音、或自定义槽位还没有音频时返回 null
@@ -1158,7 +1166,7 @@ public abstract class AbstractCabinEntity extends Entity {
      * 因此电梯不会为了通行而触发区块加载或额外的世界生成。
      */
     public boolean spaceClear(Box box) {
-        if (box.minY < getWorld().getBottomY() || box.maxY > (getWorld().getTopYInclusive() + 1) || !getWorld().getWorldBorder().contains(box)) return false; // 高度与世界边界外一律不可通行
+        if (box.minY < getWorld().getBottomY() || box.maxY > getWorld().getTopYInclusive() || !getWorld().getWorldBorder().contains(box)) return false; // 高度与世界边界外一律不可通行
         for (BlockPos p : BlockPos.iterate(MathHelper.floor(box.minX), MathHelper.floor(box.minY), MathHelper.floor(box.minZ),
                 MathHelper.floor(box.maxX), MathHelper.floor(box.maxY), MathHelper.floor(box.maxZ)))
             if (!getWorld().isChunkLoaded(p)) return false;
@@ -1244,54 +1252,53 @@ public abstract class AbstractCabinEntity extends Entity {
     }
 
     /**
-     * 把轿厢状态写入实体 NBT：RailX / RailZ / Facing / Phase / Door / Target / Queue / HallCalls /
+     * 把轿厢状态写入实体存档：RailX / RailZ / Facing / Phase / Door / Target / Queue / HallCalls /
      * Travel / TargetHallDirection / StopService / Riders。
      * 世界坐标由原版实体保存流程另行写出，这里只存状态机、线路绑定与乘客名册所需的最小信息。
      *
-     * @param nbt 待写入的实体 NBT
+     * <p>字段名与层级与 1.21.1 时代逐字相同（1.21 之后原版只是把读写接口从 {@code NbtCompound} 换成了
+     * {@code WriteView}／{@code ReadView}，底层仍是同一份 NBT），因此旧存档能被原样读回，
+     * 不需要任何数据修复。
      *
-     * <p>副作用：仅填充传入的 NBT，不改运行时状态。
+     * @param view 目标存档视图
+     *
+     * <p>副作用：仅填充传入的视图，不改运行时状态。
      */
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putInt("RailX",railX); nbt.putInt("RailZ",railZ); nbt.putInt("Facing",facing().getId());
-        nbt.putString("Phase",controller.phase().name()); nbt.putFloat("Door",controller.door());
-        if (controller.target()!=null) nbt.putLong("Target",controller.target().id()); // 无目标时不写字段，读档以 contains 判定
-        nbt.putString("TargetHallDirection", controller.targetHallDirection().name());
-        NbtList list = new NbtList();
-        for (var stop : controller.pending()) { NbtCompound s = new NbtCompound(); s.putLong("Button",stop.id()); list.add(s); } // 队列只存打包坐标：Y 可从 BlockPos 解出
-        nbt.put("Queue",list);
+    protected void writeCustomData(WriteView view) {
+        view.putInt("RailX",railX); view.putInt("RailZ",railZ); view.putInt("Facing",facing().getIndex());
+        view.putString("Phase",controller.phase().name()); view.putFloat("Door",controller.door());
+        if (controller.target()!=null) view.putLong("Target",controller.target().id()); // 无目标时不写字段，读档以"有没有值"判定
+        view.putString("TargetHallDirection", controller.targetHallDirection().name());
+        var queue = view.getList("Queue");
+        for (var stop : controller.pending()) queue.add().putLong("Button",stop.id()); // 队列只存打包坐标：Y 可从 BlockPos 解出
         // 厅外呼叫：站点打包坐标 + 方向，与队列一样只存坐标（Y 从 BlockPos 解出）；
         // 服务方向一并保存，读档后不必重新判断就能继续顺路接人。
-        NbtList calls = new NbtList();
-        for (var call : controller.hallCalls()) { NbtCompound c = new NbtCompound(); c.putLong("Button",call.id()); c.putBoolean("Up",call.up()); calls.add(c); }
-        nbt.put("HallCalls",calls);
-        nbt.putString("Travel",controller.travel().name());
+        var calls = view.getList("HallCalls");
+        for (var call : controller.hallCalls()) { var c = calls.add(); c.putLong("Button",call.id()); c.putBoolean("Up",call.up()); }
+        view.putString("Travel",controller.travel().name());
         var service = controller.stopService();
         if (service != null) {
-            NbtCompound savedService = new NbtCompound();
+            var savedService = view.get("StopService");
             savedService.putLong("Station", service.station().id());
             savedService.putString("Served", service.served().name());
-            nbt.put("StopService", savedService);
         }
         // 乘客名册：读档后必须先等这些人回到世界才能继续行程，否则轿厢会先开走、乘客落到井道里（见 tickPassengers）。
         // 只存 UUID 与相对轿厢的偏移：玩家各自的世界坐标由原版玩家存档负责，offsets 与轿厢之后走到哪里无关，
         // 因此即使是"运行时存档、再次进入时轿厢停在别处"也仍然有效。
-        NbtList riders = new NbtList();
+        var riders = view.getList("Riders");
         for (var entry : passengers.entrySet()) {
-            NbtCompound rider = new NbtCompound();
+            var rider = riders.add();
             // UUID 拆成两个 long 而不是 UUID 字符串：往返无损、长度固定，也不需要额外的解析容错。
             rider.putLong("Most",entry.getKey().getMostSignificantBits()); rider.putLong("Least",entry.getKey().getLeastSignificantBits());
             rider.putDouble("X",entry.getValue().x); rider.putDouble("Y",entry.getValue().y); rider.putDouble("Z",entry.getValue().z);
-            riders.add(rider);
         }
-        nbt.put("Riders",riders);
     }
 
     /**
-     * 从实体 NBT 恢复线路绑定、状态机状态与乘客名册。
+     * 从实体存档恢复线路绑定、状态机状态与乘客名册。
      *
-     * @param nbt 已序列化的实体 NBT
+     * @param view 存档视图（读不存在的键时用原版视图的缺省值，与旧版"缺字段 = 缺省行为"一致）
      *
      * <p>副作用：写入 railX/railZ、同步字段 FACING/PHASE/DOOR/TARGET_Y 与 previousDoor，重置状态机内部队列，
      * 并用存档里的乘客名册打开"等待乘客归位"窗口。
@@ -1300,47 +1307,55 @@ public abstract class AbstractCabinEntity extends Entity {
      * （玩家实体一定晚于区块实体载入）；同时同步门进度，防止客户端首帧插值跳变。
      */
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        railX=nbt.getInt("RailX"); railZ=nbt.getInt("RailZ");
-        Direction direction = Direction.byId(nbt.getInt("Facing"));
-        dataTracker.set(FACING, (direction.getAxis().isHorizontal()?direction:Direction.NORTH).getId()); // 非法或竖直朝向降级为 NORTH：避免后续局部坐标旋转得到零向量/非法几何
+    protected void readCustomData(ReadView view) {
+        railX=view.getInt("RailX",0); railZ=view.getInt("RailZ",0);
+        Direction direction = Direction.byIndex(view.getInt("Facing",Direction.NORTH.getIndex()));
+        dataTracker.set(FACING, (direction.getAxis().isHorizontal()?direction:Direction.NORTH).getIndex()); // 非法或竖直朝向降级为 NORTH：避免后续局部坐标旋转得到零向量/非法几何
         ElevatorController.Phase phase;
-        try { phase=ElevatorController.Phase.valueOf(nbt.getString("Phase")); } catch (IllegalArgumentException e) { phase=ElevatorController.Phase.BLOCKED; } // 枚举名不存在（旧存档或损坏）时按 BLOCKED 处理，暂停而不是让异常中断实体加载
-        var queue = new ArrayList<ElevatorController.Stop>(); var list=nbt.getList("Queue",10); // 10 = NbtElement.COMPOUND_TYPE，标识列表元素类型
-        for (int i=0; i<Math.min(list.size(), ElevatorController.MAX_REQUESTS); i++) queue.add(stop(list.getCompound(i).getLong("Button"))); // 上限 MAX_REQUESTS：旧存档可能超限，多余条目直接丢弃
-        // 厅外呼叫与服务方向：旧存档没有 HallCalls/Travel 字段，getList 返回空表、valueOf 抛异常后按 NONE 处理，
+        try { phase=ElevatorController.Phase.valueOf(view.getString("Phase","")); } catch (IllegalArgumentException e) { phase=ElevatorController.Phase.BLOCKED; } // 枚举名不存在（旧存档或损坏）时按 BLOCKED 处理，暂停而不是让异常中断实体加载
+        var queue = new ArrayList<ElevatorController.Stop>();
+        int queued = 0;
+        for (ReadView entry : view.getListReadView("Queue")) { // 上限 MAX_REQUESTS：旧存档可能超限，多余条目直接丢弃
+            if (queued++ >= ElevatorController.MAX_REQUESTS) break;
+            queue.add(stop(entry.getLong("Button",0L)));
+        }
+        // 厅外呼叫与服务方向：旧存档没有 HallCalls/Travel 字段，列表读成空、valueOf 抛异常后按 NONE 处理，
         // 因此行为与旧版完全一致（没有厅外呼叫、方向由下一次请求决定）。
-        var calls = new ArrayList<ElevatorController.HallCall>(); var callList=nbt.getList("HallCalls",10); // 10 = NbtElement.COMPOUND_TYPE
-        for (int i=0; i<Math.min(callList.size(), ElevatorController.MAX_REQUESTS); i++) {
-            NbtCompound call=callList.getCompound(i); long packed=call.getLong("Button");
-            calls.add(new ElevatorController.HallCall(packed, BlockPos.fromLong(packed).getY(), call.getBoolean("Up")));
+        var calls = new ArrayList<ElevatorController.HallCall>();
+        int called = 0;
+        for (ReadView entry : view.getListReadView("HallCalls")) {
+            if (called++ >= ElevatorController.MAX_REQUESTS) break;
+            long packed=entry.getLong("Button",0L);
+            calls.add(new ElevatorController.HallCall(packed, BlockPos.fromLong(packed).getY(), entry.getBoolean("Up",false)));
         }
         ElevatorController.Travel travel;
-        try { travel=ElevatorController.Travel.valueOf(nbt.getString("Travel")); } catch (IllegalArgumentException e) { travel=ElevatorController.Travel.NONE; }
+        try { travel=ElevatorController.Travel.valueOf(view.getString("Travel","")); } catch (IllegalArgumentException e) { travel=ElevatorController.Travel.NONE; }
         ElevatorController.StopService service = null;
-        if (nbt.contains("StopService", 10)) {
-            NbtCompound savedService = nbt.getCompound("StopService");
-            if (savedService.contains("Station", 4)) {
+        // 用"可选子视图 + 可选 long"表达旧版的 contains(StopService, COMPOUND) && contains(Station, LONG)：
+        // 两个键任一缺失都读不到站点，因此存档里的半个记录会被安全忽略。
+        var savedService = view.getOptionalReadView("StopService").orElse(null);
+        if (savedService != null) {
+            var station = savedService.getOptionalLong("Station");
+            if (station.isPresent()) {
                 ElevatorController.Travel served;
-                try { served = ElevatorController.Travel.valueOf(savedService.getString("Served")); }
+                try { served = ElevatorController.Travel.valueOf(savedService.getString("Served","")); }
                 catch (IllegalArgumentException e) { served = ElevatorController.Travel.NONE; }
-                service = new ElevatorController.StopService(stop(savedService.getLong("Station")), served);
+                service = new ElevatorController.StopService(stop(station.get()), served);
             }
         }
         ElevatorController.Travel targetHallDirection;
-        try { targetHallDirection = ElevatorController.Travel.valueOf(nbt.getString("TargetHallDirection")); }
+        try { targetHallDirection = ElevatorController.Travel.valueOf(view.getString("TargetHallDirection","")); }
         catch (IllegalArgumentException e) { targetHallDirection = ElevatorController.Travel.NONE; } // 旧存档不能猜目标来源，保留停靠
-        controller.restore(phase,nbt.getFloat("Door"),nbt.contains("Target")?stop(nbt.getLong("Target")):null,
+        var savedTarget = view.getOptionalLong("Target").orElse(null);
+        controller.restore(phase,view.getFloat("Door",0f),savedTarget==null?null:stop(savedTarget),
                 queue,calls,travel,service,targetHallDirection);
         dataTracker.set(PHASE,controller.phase().ordinal()); dataTracker.set(DOOR,controller.door()); previousDoor=controller.door(); // 连 previousDoor 一起对齐，首帧门动画不插值
         dataTracker.set(TARGET_Y,controller.target()==null?Integer.MIN_VALUE:controller.target().y());
         recoveringPassengers.clear();
-        passengers.clear(); // 名册整份来自存档；旧存档没有 Riders 字段时 getList 返回空表，因此行为与旧版一致（不等待）
-        var riders=nbt.getList("Riders",10); // 10 = NbtElement.COMPOUND_TYPE
-        for (int i=0; i<riders.size(); i++) {
-            NbtCompound rider=riders.getCompound(i);
-            passengers.put(new UUID(rider.getLong("Most"),rider.getLong("Least")),
-                    new Vec3d(rider.getDouble("X"),rider.getDouble("Y"),rider.getDouble("Z")));
+        passengers.clear(); // 名册整份来自存档；旧存档没有 Riders 字段时列表读成空，因此行为与旧版一致（不等待）
+        for (ReadView rider : view.getListReadView("Riders")) {
+            passengers.put(new UUID(rider.getLong("Most",0L),rider.getLong("Least",0L)),
+                    new Vec3d(rider.getDouble("X",0d),rider.getDouble("Y",0d),rider.getDouble("Z",0d)));
         }
         recoveringPassengers.addAll(passengers.keySet());
         // 有乘客才开等待窗口：等待期间轿厢保持静止，乘客一出现就被放回厢内（见 tickPassengers）。
